@@ -22,6 +22,8 @@ macro_rules! planned {
 
 mod bom;
 pub(crate) mod browser;
+#[cfg(feature = "hybrid-cam")]
+mod cam;
 pub(crate) mod clearance;
 mod clipboard;
 mod clipboard_foreign;
@@ -374,6 +376,8 @@ pub fn command_specs() -> Vec<&'static CommandSpec> {
     v.extend(diagnostics::COMMANDS.iter());
     v.extend(render::COMMANDS.iter());
     v.extend(render_ui::COMMANDS.iter());
+    #[cfg(feature = "hybrid-cam")]
+    v.extend(cam::COMMANDS.iter());
     v
 }
 

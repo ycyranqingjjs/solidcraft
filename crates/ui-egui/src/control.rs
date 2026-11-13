@@ -780,14 +780,37 @@ fn dispatch(app: &mut SolveApp, ctx: &egui::Context, method: &str, p: &Value) ->
         "ui.status_fixture" => wrap(crate::viewport_status_fixture::control(app, p)),
         "ui.workspace" => {
             if let Some(workspace) = s("workspace") {
-                if !matches!(workspace, "design" | "render") {
-                    return err("workspace must be design or render");
+                if !matches!(workspace, "design" | "render" | "manufacture" | "simulation" | "online_model") {
+                    return err("workspace must be design, render, manufacture, simulation or online_model");
                 }
-                if let Err(e) = crate::render_workspace::enter(app, workspace == "render") {
+                let result = match workspace {
+                    "render" => crate::render_workspace::enter(app, true),
+                    "manufacture" => crate::manufacture_workspace::enter(app, true),
+                    "simulation" => crate::simulation_workspace::enter(app, true),
+                    "online_model" => crate::online_model_workspace::enter(app, true),
+                    _ => {
+                        let _ = crate::manufacture_workspace::enter(app, false);
+                        let _ = crate::simulation_workspace::enter(app, false);
+                        let _ = crate::online_model_workspace::enter(app, false);
+                        crate::render_workspace::enter(app, false)
+                    }
+                };
+                if let Err(e) = result {
                     return err(e);
                 }
             }
-            ok(json!({"workspace":if crate::render_workspace::active(app) {"render"} else {"design"}}))
+            let name = if crate::render_workspace::active(app) {
+                "render"
+            } else if crate::manufacture_workspace::active(app) {
+                "manufacture"
+            } else if crate::simulation_workspace::active(app) {
+                "simulation"
+            } else if crate::online_model_workspace::active(app) {
+                "online_model"
+            } else {
+                "design"
+            };
+            ok(json!({"workspace": name}))
         }
         "engine.execute" | "command" => {
             let Some(id) = s("command").or(s("id")) else { return err("missing `command`") };

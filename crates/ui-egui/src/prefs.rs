@@ -1553,6 +1553,11 @@ preference_settings! {
     save_mesh_quality: String = "standard".into();
     /// The programs the user added to the slicer list, newest first.
     custom_slicers: Vec<String> = Vec::new();
+    /// Hybrid CAM / LinuxCNC device (fork): drop folder for `.ngc` hand-off.
+    cam_device_id: String = "linuxcnc".into();
+    cam_device_name: String = "LinuxCNC".into();
+    cam_device_drop: String = String::new();
+    cam_device_axes: u8 = 3;
     /// AI features (docs/agent-chat.md): the master switch. Off: no AI button, shortcut, menu
     /// entry or panel, and nothing is looked for or started.
     ai_features: bool = true, PAGE_ASSISTANT;

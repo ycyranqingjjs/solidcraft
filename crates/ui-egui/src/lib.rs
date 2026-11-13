@@ -228,6 +228,11 @@ pub(crate) mod refused_part;
 mod render_ui;
 pub mod render_workspace;
 pub mod resume_ui;
+pub mod cam_plate;
+pub mod cam_workspace;
+pub mod manufacture_workspace;
+pub mod online_model_workspace;
+pub mod simulation_workspace;
 #[cfg(test)]
 mod revolve_edit_tests;
 #[cfg(test)]
@@ -572,6 +577,10 @@ pub struct SolveApp {
     saving: Option<save_job::Saving>,
     pub viewport: viewport::ViewportState,
     pub render_workspace: render_workspace::State,
+    pub manufacture_workspace: manufacture_workspace::State,
+    pub online_model_workspace: online_model_workspace::State,
+    pub simulation_workspace: simulation_workspace::State,
+    pub cam_workspace: cam_workspace::State,
     pub tool: Option<tools::Tool>,
     pub dialog: Option<dialogs::Dialog>,
     /// Each command dialog's options and values as last applied (this session only).
@@ -857,6 +866,10 @@ impl SolveApp {
             saving: None,
             viewport: viewport::ViewportState::default(),
             render_workspace,
+            manufacture_workspace: Default::default(),
+            online_model_workspace: Default::default(),
+            simulation_workspace: Default::default(),
+            cam_workspace: Default::default(),
             tool: None,
             dialog: None,
             remembered_commands: Vec::new(),
@@ -3129,6 +3142,8 @@ impl SolveApp {
         easyprint_ui::tick(self, ctx);
         render_workspace::sync_backend(self);
         render_workspace::tick(self, ctx);
+        let dt = ctx.input(|i| i.stable_dt as f64).clamp(0.0, 0.1);
+        simulation_workspace::tick(self, dt);
         file_load::tick(self, ctx);
         save_job::tick(self, false);
         edit_in_place::tick(self);
@@ -3374,6 +3389,8 @@ impl SolveApp {
             agent_chat::settings::dialog(self, ui.ctx());
         }
         if self.home.open {
+            // Home owns the window; drop the Online Model CAD-slot so the native host closes.
+            self.online_model_workspace.content_rect = None;
             panel_runtime::hide_app_host(self);
             home::show(self, ui);
             if self.home.open {
@@ -3394,10 +3411,18 @@ impl SolveApp {
             browser::editors(self, ui);
         } else {
             status_bar::show(self, ui);
-            let floating = render_workspace::active(self) || ui_kit::Container::new(ui.ctx(), ui_kit::Surface::Panel).floating();
+            let floating = render_workspace::active(self)
+                || cam_workspace::active(self)
+                || online_model_workspace::active(self)
+                || ui_kit::Container::new(ui.ctx(), ui_kit::Surface::Panel).floating();
             timeline::follow_view_pick(self);
             render_ui::focus_shortcut(self, ui);
-            let show_timeline = self.ui.show_timeline && !render_workspace::active(self) && !self.preferences.history_in_browser;
+            // Manufacture / Simulation own a Creality-like page — not Design History.
+            let show_timeline = self.ui.show_timeline
+                && !render_workspace::active(self)
+                && !cam_workspace::active(self)
+                && !online_model_workspace::active(self)
+                && !self.preferences.history_in_browser;
             let left_timeline = show_timeline && self.preferences.timeline_left;
             timeline_left::animate_folds(self, ui.ctx());
             if !floating && !self.embedded {
@@ -3412,7 +3437,8 @@ impl SolveApp {
                 timeline::timeline(self, ui);
             }
             // Browser hugs its contents in either layout; it never becomes a full-height blank column.
-            if !self.ui.show_browser || render_ui::focused(self) {
+            // CAM / Online Model pages do not share the Design feature tree.
+            if !self.ui.show_browser || render_ui::focused(self) || cam_workspace::active(self) || online_model_workspace::active(self) {
                 self.shell.browser = None;
                 shell::register_panel(self, "render:browser", None, None);
                 shell::register_panel(self, "render:appearances", None, None);
@@ -3469,7 +3495,8 @@ impl SolveApp {
                 render_ui::shots_strip(self, ui);
                 render_workspace::panel(self, ui);
             }
-            if self.ui.show_browser && !render_ui::focused(self) {
+            // Design feature browser stays in Design; CAM / Online Model / Render use their own docks.
+            if self.ui.show_browser && !render_ui::focused(self) && !cam_workspace::active(self) && !online_model_workspace::active(self) {
                 browser::browser(self, ui);
             }
             // Apply shared Browser/History output before viewport and menu consumers.
@@ -3556,7 +3583,14 @@ impl SolveApp {
     fn show_workspace(&mut self, ui: &mut egui::Ui) {
         if render_workspace::active(self) {
             render_workspace::show(self, ui);
+        } else if online_model_workspace::active(self) {
+            online_model_workspace::show(self, ui);
+        } else if manufacture_workspace::active(self) {
+            manufacture_workspace::show(self, ui);
+        } else if simulation_workspace::active(self) {
+            simulation_workspace::show(self, ui);
         } else {
+            self.online_model_workspace.content_rect = None;
             viewport::show(self, ui);
         }
     }

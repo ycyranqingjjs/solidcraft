@@ -390,12 +390,13 @@ pub(crate) fn workspace_menu(ui: &mut egui::Ui, items: &[Item], key_row: Option<
                     "Design" => ("design", "ui.workspace_design_description", Some("ui.workspace_design_tabs")),
                     "Render" => ("render", "ui.workspace_render_description", Some("ui.workspace_render_tabs")),
                     "Animation" => ("animation", "ui.workspace_animation_description", None),
-                    "Simulation" => ("simulation", "ui.workspace_simulation_description", None),
-                    "Manufacture" => ("manufacture", "ui.workspace_manufacture_description", None),
+                    "Simulation" => ("simulation", "ui.workspace_simulation_description", Some("ui.workspace_simulation_tabs")),
+                    "Manufacture" => ("manufacture", "ui.workspace_manufacture_description", Some("ui.workspace_manufacture_tabs")),
                     "Drawing" => ("drawing", "ui.workspace_drawing_description", None),
+                    "Online Model" => ("online_model", "ui.workspace_online_model_description", Some("ui.workspace_online_model_tabs")),
                     _ => continue,
                 };
-                let planned = tabs.is_none();
+                let planned = item.shortcut == "coming later";
                 let current = item.shortcut == "current";
                 let (accent, soft) = if !planned && slug == "render" {
                     (t.render_fill, t.render_soft)

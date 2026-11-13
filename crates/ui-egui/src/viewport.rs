@@ -495,7 +495,7 @@ fn rgba(c: Rgb) -> [u8; 4] {
     [c.0, c.1, c.2, 255]
 }
 
-fn scene_bounds(app: &SolveApp) -> solidcraft_engine::geom::Aabb3 {
+pub(crate) fn scene_bounds(app: &SolveApp) -> solidcraft_engine::geom::Aabb3 {
     let mut b = model_bounds(app);
     if !app.preview.bounds.is_empty() {
         b = b.union(&app.preview.bounds);
@@ -1585,6 +1585,7 @@ pub(crate) fn build_scene(app: &SolveApp) -> GpuScene {
     continuity_seams(&mut sc, app);
     isocurves(&mut sc, app);
     crate::edit_in_place::draw_context(app, &mut sc);
+    draw_cam_overlays(app, &mut sc, &Tokens::get());
     sc
 }
 
@@ -1902,6 +1903,136 @@ pub(crate) fn continuity_color(t: &Tokens, order: Option<solidcraft_engine::kern
         V::CurvatureJump => jump,
         V::Sharp => sharp,
         V::Gap => gap,
+    }
+}
+
+/// Hybrid CAM toolpath / tip / collision / deposit-layer overlays (Manufacture & Simulation).
+/// In Simulation, paths are clipped by progress cursor and optional max layer (2.5D preview).
+fn draw_cam_overlays(app: &SolveApp, sc: &mut GpuScene, tk: &Tokens) {
+    if !crate::manufacture_workspace::active(app) && !crate::simulation_workspace::active(app) {
+        return;
+    }
+    fn draw_aabb(sc: &mut GpuScene, box_: &solidcraft_engine::geom::Aabb3, col: crate::gpu::PaletteIndex, width: f32) {
+        if box_.is_empty() {
+            return;
+        }
+        let mn = box_.min;
+        let mx = box_.max;
+        let corners = [
+            Vec3::new(mn.x, mn.y, mn.z),
+            Vec3::new(mx.x, mn.y, mn.z),
+            Vec3::new(mx.x, mx.y, mn.z),
+            Vec3::new(mn.x, mx.y, mn.z),
+            Vec3::new(mn.x, mn.y, mx.z),
+            Vec3::new(mx.x, mn.y, mx.z),
+            Vec3::new(mx.x, mx.y, mx.z),
+            Vec3::new(mn.x, mx.y, mx.z),
+        ];
+        for (i, j) in [(0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6), (6, 7), (7, 4), (0, 4), (1, 5), (2, 6), (3, 7)] {
+            sc.line(corners[i].to_f32(), corners[j].to_f32(), col, width, true);
+        }
+    }
+    // Stock (preprocess) and as-built deposit envelope — the "build plate" context.
+    if let Some(setup) = app.session.cam.setup.as_ref() {
+        let stock_col = sc.color([0x88, 0x88, 0xaa, 0x66]);
+        draw_aabb(sc, &setup.stock, stock_col, 1.0);
+        // Plate top face outline (Z = stock.min.z) for a Creality-like 2.5D bed cue.
+        let z = setup.stock.min.z;
+        let plate = sc.color([0x55, 0x9a, 0x6a, 0xaa]);
+        let a = Vec3::new(setup.stock.min.x, setup.stock.min.y, z).to_f32();
+        let b = Vec3::new(setup.stock.max.x, setup.stock.min.y, z).to_f32();
+        let c = Vec3::new(setup.stock.max.x, setup.stock.max.y, z).to_f32();
+        let d = Vec3::new(setup.stock.min.x, setup.stock.max.y, z).to_f32();
+        sc.line(a, b, plate, 2.0, true);
+        sc.line(b, c, plate, 2.0, true);
+        sc.line(c, d, plate, 2.0, true);
+        sc.line(d, a, plate, 2.0, true);
+    }
+    let as_built = app.session.cam.as_built_envelope();
+    if !as_built.is_empty() {
+        let ab_col = sc.color([0x2e, 0x9b, 0x5e, 0x88]);
+        draw_aabb(sc, &as_built, ab_col, 1.4);
+    }
+    let selected = app.session.cam.selected_op;
+    let merged = app.session.cam.merged_toolpath();
+    let selected_tp = selected.and_then(|id| app.session.cam.ops.iter().find(|o| o.id == id).and_then(|o| o.toolpath.as_ref()));
+    let simulating = crate::simulation_workspace::active(app);
+    let manufacturing = crate::manufacture_workspace::active(app);
+    let clip_progress = (simulating && app.simulation_workspace.clip_to_progress)
+        || (manufacturing && app.manufacture_workspace.clip_preview);
+    let max_layer = if simulating { app.simulation_workspace.max_layer } else { None };
+    let mfg_z_cut = if manufacturing && app.manufacture_workspace.clip_preview {
+        Some(crate::manufacture_workspace::preview_world_z(app))
+    } else {
+        None
+    };
+    let cursor = app.session.cam.sim.cursor;
+    // Dim merged path; emphasize selected op path when present (manufacture).
+    let path_for_draw = if simulating {
+        merged.clone()
+    } else {
+        selected_tp.map(|t| t.clone()).unwrap_or_else(|| merged.clone())
+    };
+    if !simulating && merged.points.len() >= 2 && selected_tp.is_some() {
+        let dim = sc.color([0x70, 0x70, 0x70, 0x55]);
+        for w in merged.points.windows(2) {
+            sc.line(w[0].p.to_f32(), w[1].p.to_f32(), dim, 1.0, true);
+        }
+    }
+    if path_for_draw.points.len() >= 2 {
+        let feed = sc.color(c4(tk.accent));
+        let rapid = sc.color(c4(tk.text_dim));
+        let deposit = sc.color([0x2e, 0x9b, 0x5e, 0xff]);
+        let cum = path_for_draw.cumulative_lengths();
+        for (i, w) in path_for_draw.points.windows(2).enumerate() {
+            let (a, b) = (&w[0], &w[1]);
+            let end_s = cum.get(i + 1).copied().unwrap_or(0.0);
+            if clip_progress && end_s > cursor + 1e-6 {
+                continue;
+            }
+            if let Some(cap) = max_layer {
+                let layer = b.layer.or(a.layer);
+                if layer.is_some_and(|l| l > cap) {
+                    continue;
+                }
+            }
+            if let Some(z_cut) = mfg_z_cut {
+                if a.p.z > z_cut + 1e-6 && b.p.z > z_cut + 1e-6 {
+                    continue;
+                }
+            }
+            let col = match b.kind {
+                solidcraft_engine::cam_lib::MoveKind::Rapid => rapid,
+                solidcraft_engine::cam_lib::MoveKind::Feed => feed,
+                solidcraft_engine::cam_lib::MoveKind::Deposit => deposit,
+            };
+            let width = if matches!(b.kind, solidcraft_engine::cam_lib::MoveKind::Deposit) { 2.6 } else { 1.8 };
+            sc.line(a.p.to_f32(), b.p.to_f32(), col, width, true);
+        }
+        if let Some((tip, _, _, axis)) = merged.at_length(cursor) {
+            let tip_col = sc.color(c4(tk.warning));
+            let r = 1.5;
+            for d in [Vec3::X, Vec3::Y, Vec3::Z] {
+                sc.line((tip - d * r).to_f32(), (tip + d * r).to_f32(), tip_col, 2.5, true);
+            }
+            sc.line(tip.to_f32(), (tip + axis * 8.0).to_f32(), tip_col, 2.0, true);
+        }
+        let hit_col = sc.color([0xe0, 0x3e, 0x3e, 0xff]);
+        for &i in &app.session.cam.last_hit_indices {
+            if let Some(w) = merged.points.get(i) {
+                let p = w.p;
+                let r = 2.0;
+                sc.line((p - Vec3::X * r).to_f32(), (p + Vec3::X * r).to_f32(), hit_col, 3.0, true);
+                sc.line((p - Vec3::Y * r).to_f32(), (p + Vec3::Y * r).to_f32(), hit_col, 3.0, true);
+            }
+        }
+    }
+    let layer_col = sc.color([0x2e, 0x9b, 0x5e, 0x55]);
+    for (i, box_) in app.session.cam.deposit_layers.iter().enumerate() {
+        if max_layer.is_some_and(|cap| (i as u32) > cap) {
+            continue;
+        }
+        draw_aabb(sc, box_, layer_col, 1.2);
     }
 }
 
@@ -3526,10 +3657,15 @@ pub(crate) fn analysis_legend_data(app: &SolveApp) -> Option<AnalysisLegend> {
 }
 
 fn section_clip(app: &SolveApp) -> [f32; 4] {
-    match section_plane(app) {
-        Some((o, n)) => [n.x as f32, n.y as f32, n.z as f32, n.dot(o) as f32],
-        None => [0.0; 4],
+    if let Some((o, n)) = section_plane(app) {
+        return [n.x as f32, n.y as f32, n.z as f32, n.dot(o) as f32];
     }
+    // Creality-like layer scrubber: clip the solid at the preview Z so dragging L0…Ln
+    // reveals the part layer-by-layer even before a toolpath exists.
+    if let Some(clip) = crate::manufacture_workspace::layer_preview_clip(app) {
+        return clip;
+    }
+    [0.0; 4]
 }
 
 /// Space kept free at the top right of the viewport for the axis view (docked dialogs start below).
@@ -4870,6 +5006,12 @@ pub(crate) fn preview_should_roll_back(app: &SolveApp, held: crate::tool_modifie
     app.dialog.as_ref().is_some_and(|d| d.previews()) && app.preview.active && crate::tool_modifiers::preview_reselect(held, manipulator_dragging)
 }
 
+/// Manufacture / Simulation plate viewport: same GPU scene as Design, without owning the Design shell.
+/// Call only from the dedicated CAM page center dock.
+pub fn show_cam_plate(app: &mut SolveApp, ui: &mut egui::Ui) {
+    show(app, ui);
+}
+
 pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
     crate::joint_handles::sync(app);
     let t = Tokens::get();
@@ -5032,7 +5174,13 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
             view_proj: proj.vp.to_f32(),
             back: proj.cam.back().to_f32(),
             size_px,
-            images: crate::ref_images::gpu_images(app),
+            images: {
+                let mut images = crate::ref_images::gpu_images(app);
+                if let Some(plate) = crate::cam_plate::gpu_image(app) {
+                    images.push(plate);
+                }
+                images
+            },
             clouds: crate::point_clouds::gpu_clouds(app, ui.ctx()),
             analysis: analysis_uniform(app),
             analysis_colors: crate::gpu::analysis_colors(&t.analysis),
@@ -7281,6 +7429,8 @@ pub(crate) fn show_host_controls(app: &mut SolveApp, ui: &mut egui::Ui, rect: Re
         }
     }
     crate::navigation_bar_view::show(app, ui, rect);
+    // Manufacture / Simulation plate chrome is painted from cam_workspace::show_page
+    // over the plate dock (not here), so it stays aligned with the Creality tray.
 }
 
 /// Orientation controls share the layout reservation used by model fitting.

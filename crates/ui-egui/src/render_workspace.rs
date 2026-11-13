@@ -927,6 +927,15 @@ pub fn enter(app: &mut SolveApp, render: bool) -> Result<(), String> {
         if app.session.active_sketch.is_some() || app.tool.is_some() || app.dialog.is_some() || app.file_load.busy() {
             return Err(crate::i18n::tr("render.error_finish_operation").into());
         }
+        if crate::manufacture_workspace::active(app) {
+            crate::manufacture_workspace::enter(app, false)?;
+        }
+        if crate::simulation_workspace::active(app) {
+            crate::simulation_workspace::enter(app, false)?;
+        }
+        if crate::online_model_workspace::active(app) {
+            crate::online_model_workspace::enter(app, false)?;
+        }
         app.run("render.scene", json!({}))?;
         let entering = !active(app);
         if entering {

@@ -5,9 +5,19 @@ use solidcraft_engine::CommandSpec;
 use solidcraft_engine::doc::FeatureKind;
 
 pub const RENDER_TABS: &[&str] = &["RENDER"];
+pub const MANUFACTURE_TABS: &[&str] = &["MANUFACTURE"];
+pub const SIMULATION_TABS: &[&str] = &["SIMULATION"];
 
 pub fn render_tab(tab: &str) -> bool {
     RENDER_TABS.contains(&tab)
+}
+
+pub fn manufacture_tab(tab: &str) -> bool {
+    MANUFACTURE_TABS.contains(&tab)
+}
+
+pub fn simulation_tab(tab: &str) -> bool {
+    SIMULATION_TABS.contains(&tab)
 }
 pub fn tab_label(tab: &str) -> &str {
     tab.strip_prefix("RENDER ").unwrap_or(tab)
@@ -667,7 +677,12 @@ pub fn set_tab_shown(app: &mut crate::SolveApp, tab: &str, shown: bool) {
 
 /// Every design tab stays hidden until the person chooses to show it again.
 pub fn visible_tabs(app: &crate::SolveApp) -> Vec<&'static str> {
-    if crate::render_workspace::active(app) {
+    // Render / Manufacture / Simulation own the ribbon; design tabs are hidden.
+    if crate::render_workspace::active(app)
+        || crate::manufacture_workspace::active(app)
+        || crate::simulation_workspace::active(app)
+        || crate::online_model_workspace::active(app)
+    {
         return Vec::new();
     }
     let mut tabs: Vec<_> = TABS.iter().copied().filter(|tab| tab_turned_on(app, tab)).collect();
@@ -704,7 +719,12 @@ pub fn starts_a_sketch(app: &crate::SolveApp, id: &str) -> bool {
 /// other tabs to remain usable for the rest of that context. Sketch takes precedence over sheet
 /// metal, and sheet metal over weldments.
 pub fn sync_context(app: &mut crate::SolveApp) {
-    if crate::render_workspace::active(app) {
+    // Non-design workspaces own their tab string; do not force MODEL back.
+    if crate::render_workspace::active(app)
+        || crate::manufacture_workspace::active(app)
+        || crate::simulation_workspace::active(app)
+        || crate::online_model_workspace::active(app)
+    {
         return;
     }
     let context = app

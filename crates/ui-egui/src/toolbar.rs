@@ -1521,11 +1521,23 @@ fn dropdown_arrow(painter: &egui::Painter, at: egui::Pos2, ink: Color32) {
 }
 
 pub(crate) fn shell_layout(app: &SolveApp) -> crate::shell::LayoutMode {
-    if crate::render_workspace::active(app) { crate::shell::LayoutMode::Floating } else { app.ui.layout }
+    if crate::render_workspace::active(app)
+        || crate::manufacture_workspace::active(app)
+        || crate::simulation_workspace::active(app)
+        || crate::online_model_workspace::active(app)
+    {
+        crate::shell::LayoutMode::Floating
+    } else {
+        app.ui.layout
+    }
 }
 
 pub(crate) fn shell_cards(app: &SolveApp, available: Rect) -> crate::shell::Cards {
-    if crate::render_workspace::active(app) {
+    if crate::render_workspace::active(app)
+        || crate::manufacture_workspace::active(app)
+        || crate::simulation_workspace::active(app)
+        || crate::online_model_workspace::active(app)
+    {
         crate::ui_kit::StageBar::cards(available)
     } else {
         crate::shell::Cards::new(available, shell_layout(app), reserved_height(app))
@@ -1697,6 +1709,9 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
             t.secondary_line(&painter, [ws.right_top(), ws.right_bottom()], t.border);
         }
         let render = crate::render_workspace::active(app);
+        let manufacture = crate::manufacture_workspace::active(app);
+        let simulation = crate::simulation_workspace::active(app);
+        let online = crate::online_model_workspace::active(app);
         if render {
             crate::ui_kit::StageBar::workspace(ui, ws, "ws_render", app.tr("ui.render"), app.tr("ui.ribbon_workspace"));
         } else if folded {
@@ -1710,8 +1725,14 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
             let label_width = galley.size().x;
             ribbon_galley(ui, pos2(ws.center().x - 6.0, ws.center().y + 1.0), galley, t.text);
             dropdown_arrow(&painter, pos2(ws.center().x - 6.0 + label_width / 2.0 + 7.0, ws.center().y + 1.5), t.text_dim);
+        } else if manufacture {
+            crate::ui_kit::StageBar::workspace(ui, ws, "box", app.tr_label("Manufacture"), app.tr("ui.ribbon_workspace"));
+        } else if simulation {
+            crate::ui_kit::StageBar::workspace(ui, ws, "play", app.tr_label("Simulation"), app.tr("ui.ribbon_workspace"));
+        } else if online {
+            crate::ui_kit::StageBar::workspace(ui, ws, "web", app.tr_label("Online Model"), app.tr("ui.ribbon_workspace"));
         } else {
-            let workspace_icon = if render { "ws_render" } else { "ws_design" };
+            let workspace_icon = "ws_design";
             icons::paint_icon(
                 &painter,
                 Rect::from_center_size(pos2(ws.center().x, ws.top() + if labels { 39.0 } else { 25.0 }), vec2(30.0, 30.0)),
@@ -1721,7 +1742,7 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
             ribbon_text(
                 ui,
                 pos2(ws.center().x, ws.top() + if labels { 69.0 } else { 50.0 }),
-                app.tr(if render { "ui.render" } else { "ui.design" }),
+                app.tr("ui.design"),
                 t.font_button,
                 t.text,
                 true,
@@ -1744,8 +1765,21 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
         crate::scenario::publish_rect("toolbar", r);
         crate::scenario::publish_rect("workspace_switcher", ws);
         crate::scenario::publish_target("ribbon:workspace", ws);
+        // Stage-bar workspaces own the ribbon card; skip Design ribbon_tabs (and its empty-tab "+").
         if render {
             crate::render_ui::stage_bar(app, ui, cards.ribbon);
+            return None;
+        }
+        if manufacture {
+            crate::manufacture_workspace::stage_bar(app, ui, cards.ribbon);
+            return None;
+        }
+        if simulation {
+            crate::simulation_workspace::stage_bar(app, ui, cards.ribbon);
+            return None;
+        }
+        if online {
+            crate::online_model_workspace::stage_bar(app, ui, cards.ribbon);
             return None;
         }
         let tab_click = ribbon_tabs(app, ui, Rect::from_min_max(pos2(ribbon_left, r.top()), pos2(r.right(), r.top() + TAB_ROW_HEIGHT)));

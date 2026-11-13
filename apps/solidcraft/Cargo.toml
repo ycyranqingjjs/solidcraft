@@ -8,12 +8,13 @@ publish = false
 default-run = "solidcraft"
 
 [features]
-default = ["raytrace-cpu", "bundled-render-library", "profile"]
+default = ["raytrace-cpu", "bundled-render-library", "profile", "hybrid-cam"]
 bundled-render-library = ["solidcraft-engine/bundled-render-library"]
 raytrace-cpu = ["solidcraft-engine/raytrace-cpu"]
 # The profiler, compiled in so any build can say where its time goes (the Profile operations
 # preference, SOLIDCRAFT_PROFILE=1, diagnostics.profile); it records nothing until asked.
 profile = ["solidcraft-engine/profile"]
+hybrid-cam = ["solidcraft-engine/hybrid-cam"]
 
 # The workspace lints, except unsafe_code: denied, not forbidden, so that src/open_documents.rs
 # (macOS file-open events), src/native_crash.rs (Windows exception filter), src/native_crash_macos.rs
@@ -60,6 +61,9 @@ quick-xml = { workspace = true }
 hidapi = { version = "2.6.7", default-features = false, features = ["windows-native"] }
 # The main window's handle for src/native_frame.rs (already in the tree through eframe and winit).
 raw-window-handle = "0.6"
+# Online Model workspace: embed a page as a WebView2 child of the main window.
+wry = { version = "0.53", default-features = false, features = ["os-webview"] }
+dpi = "0.1"
 # Native crash capture (src/native_crash.rs): the exception filter, the faulting module, a minidump.
 # The window's resize border, DPI size and class icon (src/native_frame.rs): the window procedure, hit
 # test, DPI, the exe's icon.

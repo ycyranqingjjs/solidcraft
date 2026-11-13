@@ -1,0 +1,413 @@
+(hybrid-demo — SolidCraft hybrid CAM)
+G21 G90 G17
+G94
+(WAAM layer 0)
+G0 X3.0000 Y3.0000 Z15.0000
+M3 S6000
+F400.0
+G1 X3.0000 Y3.0000 Z2.0000
+(deposit on)
+G1 X3.0000 Y3.0000 Z2.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y3.0000 Z2.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y5.4000 Z2.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y5.4000 Z2.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y7.8000 Z2.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y7.8000 Z2.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y10.2000 Z2.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y10.2000 Z2.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y12.6000 Z2.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y12.6000 Z2.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y15.0000 Z2.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y15.0000 Z2.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y17.4000 Z2.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y17.4000 Z2.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y19.8000 Z2.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y19.8000 Z2.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y22.2000 Z2.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y22.2000 Z2.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y24.6000 Z2.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y24.6000 Z2.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y27.0000 Z2.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y27.0000 Z2.0000
+(deposit off)
+G0 X3.0000 Y27.0000 Z15.0000
+(WAAM layer 1)
+G0 X3.0000 Y3.0000 Z15.0000
+G1 X3.0000 Y3.0000 Z4.0000
+(deposit on)
+G1 X3.0000 Y3.0000 Z4.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y3.0000 Z4.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y5.4000 Z4.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y5.4000 Z4.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y7.8000 Z4.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y7.8000 Z4.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y10.2000 Z4.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y10.2000 Z4.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y12.6000 Z4.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y12.6000 Z4.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y15.0000 Z4.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y15.0000 Z4.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y17.4000 Z4.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y17.4000 Z4.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y19.8000 Z4.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y19.8000 Z4.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y22.2000 Z4.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y22.2000 Z4.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y24.6000 Z4.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y24.6000 Z4.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y27.0000 Z4.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y27.0000 Z4.0000
+(deposit off)
+G0 X3.0000 Y27.0000 Z15.0000
+(WAAM layer 2)
+G0 X3.0000 Y3.0000 Z15.0000
+G1 X3.0000 Y3.0000 Z6.0000
+(deposit on)
+G1 X3.0000 Y3.0000 Z6.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y3.0000 Z6.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y5.4000 Z6.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y5.4000 Z6.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y7.8000 Z6.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y7.8000 Z6.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y10.2000 Z6.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y10.2000 Z6.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y12.6000 Z6.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y12.6000 Z6.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y15.0000 Z6.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y15.0000 Z6.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y17.4000 Z6.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y17.4000 Z6.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y19.8000 Z6.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y19.8000 Z6.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y22.2000 Z6.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y22.2000 Z6.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y24.6000 Z6.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y24.6000 Z6.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y27.0000 Z6.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y27.0000 Z6.0000
+(deposit off)
+G0 X3.0000 Y27.0000 Z15.0000
+(WAAM layer 3)
+G0 X3.0000 Y3.0000 Z15.0000
+G1 X3.0000 Y3.0000 Z8.0000
+(deposit on)
+G1 X3.0000 Y3.0000 Z8.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y3.0000 Z8.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y5.4000 Z8.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y5.4000 Z8.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y7.8000 Z8.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y7.8000 Z8.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y10.2000 Z8.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y10.2000 Z8.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y12.6000 Z8.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y12.6000 Z8.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y15.0000 Z8.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y15.0000 Z8.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y17.4000 Z8.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y17.4000 Z8.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y19.8000 Z8.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y19.8000 Z8.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y22.2000 Z8.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y22.2000 Z8.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y24.6000 Z8.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y24.6000 Z8.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y27.0000 Z8.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y27.0000 Z8.0000
+(deposit off)
+G0 X3.0000 Y27.0000 Z15.0000
+(WAAM layer 4)
+G0 X3.0000 Y3.0000 Z15.0000
+G1 X3.0000 Y3.0000 Z10.0000
+(deposit on)
+G1 X3.0000 Y3.0000 Z10.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y3.0000 Z10.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y5.4000 Z10.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y5.4000 Z10.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y7.8000 Z10.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y7.8000 Z10.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y10.2000 Z10.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y10.2000 Z10.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y12.6000 Z10.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y12.6000 Z10.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y15.0000 Z10.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y15.0000 Z10.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y17.4000 Z10.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y17.4000 Z10.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y19.8000 Z10.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y19.8000 Z10.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y22.2000 Z10.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y22.2000 Z10.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y24.6000 Z10.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y24.6000 Z10.0000
+(deposit off)
+(deposit on)
+G1 X3.0000 Y27.0000 Z10.0000
+(deposit off)
+(deposit on)
+G1 X37.0000 Y27.0000 Z10.0000
+(deposit off)
+G0 X3.0000 Y27.0000 Z15.0000
+G0 X3.5000 Y3.5000 Z15.0000
+G1 X3.5000 Y3.5000 Z8.0000
+G1 X36.5000 Y3.5000 Z8.0000
+G1 X36.5000 Y26.5000 Z8.0000
+G1 X3.5000 Y26.5000 Z8.0000
+G1 X3.5000 Y3.5000 Z8.0000
+G1 X3.5000 Y3.5000 Z8.0000
+G1 X36.5000 Y3.5000 Z8.0000
+G1 X36.5000 Y5.9000 Z8.0000
+G1 X3.5000 Y5.9000 Z8.0000
+G1 X3.5000 Y8.3000 Z8.0000
+G1 X36.5000 Y8.3000 Z8.0000
+G1 X36.5000 Y10.7000 Z8.0000
+G1 X3.5000 Y10.7000 Z8.0000
+G1 X3.5000 Y13.1000 Z8.0000
+G1 X36.5000 Y13.1000 Z8.0000
+G1 X36.5000 Y15.5000 Z8.0000
+G1 X3.5000 Y15.5000 Z8.0000
+G1 X3.5000 Y17.9000 Z8.0000
+G1 X36.5000 Y17.9000 Z8.0000
+G1 X36.5000 Y20.3000 Z8.0000
+G1 X3.5000 Y20.3000 Z8.0000
+G1 X3.5000 Y22.7000 Z8.0000
+G1 X36.5000 Y22.7000 Z8.0000
+G1 X36.5000 Y25.1000 Z8.0000
+G1 X3.5000 Y25.1000 Z8.0000
+G0 X3.5000 Y25.1000 Z15.0000
+G0 X3.0000 Y3.0000 Z15.0000
+G1 X3.0000 Y3.0000 Z0.0000
+G1 X37.0000 Y3.0000 Z0.0000
+G1 X37.0000 Y27.0000 Z0.0000
+G1 X3.0000 Y27.0000 Z0.0000
+G1 X3.0000 Y3.0000 Z0.0000
+G1 X3.0000 Y3.0000 Z0.0000
+G1 X37.0000 Y3.0000 Z0.0000
+G1 X37.0000 Y5.4000 Z0.0000
+G1 X3.0000 Y5.4000 Z0.0000
+G1 X3.0000 Y7.8000 Z0.0000
+G1 X37.0000 Y7.8000 Z0.0000
+G1 X37.0000 Y10.2000 Z0.0000
+G1 X3.0000 Y10.2000 Z0.0000
+G1 X3.0000 Y12.6000 Z0.0000
+G1 X37.0000 Y12.6000 Z0.0000
+G1 X37.0000 Y15.0000 Z0.0000
+G1 X3.0000 Y15.0000 Z0.0000
+G1 X3.0000 Y17.4000 Z0.0000
+G1 X37.0000 Y17.4000 Z0.0000
+G1 X37.0000 Y19.8000 Z0.0000
+G1 X3.0000 Y19.8000 Z0.0000
+G1 X3.0000 Y22.2000 Z0.0000
+G1 X37.0000 Y22.2000 Z0.0000
+G1 X37.0000 Y24.6000 Z0.0000
+G1 X3.0000 Y24.6000 Z0.0000
+G1 X3.0000 Y27.0000 Z0.0000
+G1 X37.0000 Y27.0000 Z0.0000
+G0 X3.0000 Y27.0000 Z15.0000
+M5
+M2

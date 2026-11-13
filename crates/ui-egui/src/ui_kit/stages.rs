@@ -124,7 +124,10 @@ impl StageBar {
         if tools {
             t.secondary_hline(ui.painter(), rect.x_range(), rect.top() + 0.5, t.dialog_rule);
         }
-        let inner = rect.shrink2(vec2(if tools { t.space_8 } else { t.space_6 }, 0.0));
+        // Tools need a wider left inset so the first chip's selection stroke is not clipped
+        // against the workspace-card seam.
+        let inset_x = if tools { t.space_12 } else { t.space_6 };
+        let inner = rect.shrink2(vec2(inset_x, 0.0));
         Some(
             ui.scope_builder(egui::UiBuilder::new().max_rect(inner).id_salt(("stage_row", tools)), |ui| {
                 ui.set_clip_rect(ui.clip_rect().intersect(rect));
@@ -148,59 +151,81 @@ impl StageBar {
         )
     }
 
+    /// Design-like text tabs (no numbered stepper). Used by Manufacture; Render keeps [`Self::header`].
+    pub(crate) fn tabs(ui: &mut Ui, selected: usize, labels: &[&str], actions: &[StageAction<'_>]) -> StageResponse {
+        Self::nav(ui, selected, labels, actions, false)
+    }
+
     /// Stage chips, primary/cancel actions, then the existing command-search editor. No done
     /// badges are drawn: a selected stage is navigation, not evidence that work is complete.
     pub(crate) fn header(ui: &mut Ui, selected: usize, labels: &[&str], actions: &[StageAction<'_>]) -> StageResponse {
+        Self::nav(ui, selected, labels, actions, true)
+    }
+
+    fn nav(ui: &mut Ui, selected: usize, labels: &[&str], actions: &[StageAction<'_>], numbered: bool) -> StageResponse {
         let t = Tokens::get();
         let accent = TabAccent::current(ui.ctx());
         let mut result = StageResponse { stage: None, action: None, chips: Vec::new(), actions: Vec::new() };
         for (index, label) in labels.iter().enumerate() {
-            if index > 0 {
+            if numbered && index > 0 {
                 let (line, _) = ui.allocate_exact_size(vec2(t.space_16 + t.space_2, t.control_height), Sense::hover());
                 t.secondary_hline(ui.painter(), line.x_range(), line.center().y, t.control_border);
             }
             let font = egui::FontId::proportional(t.font_button);
-            let width = ui.painter().layout_no_wrap((*label).into(), crate::fonts::semibold(t.font_button), t.text).size().x.ceil()
-                + t.space_8
-                + t.space_14
-                + t.space_6
-                + 1.0
-                + t.space_16
-                + t.space_2;
-            let (chip, response) = ui.allocate_exact_size(vec2(width, t.control_height + t.space_2), Sense::click());
+            let text_w = ui.painter().layout_no_wrap((*label).into(), crate::fonts::semibold(t.font_button), t.text).size().x.ceil();
+            let tab_pad_x = t.space_12;
+            let width = if numbered {
+                text_w + t.space_8 + t.space_14 + t.space_6 + 1.0 + t.space_16 + t.space_2
+            } else {
+                // Symmetric horizontal padding so the label sits centered in the pill.
+                text_w + tab_pad_x * 2.0
+            };
+            let (chip, response) = ui.allocate_exact_size(vec2(width, t.control_height), Sense::click());
             let on = index == selected;
             if on || response.hovered() {
-                ui.painter().rect_filled(chip, chip.height() / 2.0, if on { accent.soft } else { t.hover });
+                let radius = if numbered { chip.height() / 2.0 } else { t.control_radius as f32 };
+                ui.painter().rect_filled(chip, radius, if on { accent.soft } else { t.hover });
             }
-            let badge = Rect::from_center_size(
-                pos2(chip.left() + t.space_8 + (t.space_16 + t.space_2) / 2.0, chip.center().y),
-                vec2(t.space_16 + t.space_2, t.space_16 + t.space_2),
-            );
-            ui.painter().circle_filled(badge.center(), badge.width() / 2.0, if on { accent.color } else { t.control_fill });
-            if !on {
-                ui.painter().circle_stroke(badge.center(), badge.width() / 2.0, t.control_border_stroke(t.control_border));
+            if numbered {
+                let badge = Rect::from_center_size(
+                    pos2(chip.left() + t.space_8 + (t.space_16 + t.space_2) / 2.0, chip.center().y),
+                    vec2(t.space_16 + t.space_2, t.space_16 + t.space_2),
+                );
+                ui.painter().circle_filled(badge.center(), badge.width() / 2.0, if on { accent.color } else { t.control_fill });
+                if !on {
+                    ui.painter().circle_stroke(badge.center(), badge.width() / 2.0, t.control_border_stroke(t.control_border));
+                }
+                super::text::paint_text(
+                    ui,
+                    {
+                        let number = (index + 1).to_string();
+                        let width = ui.painter().layout_no_wrap(number, crate::fonts::semibold(t.font_small), t.text).size().x;
+                        Rect::from_center_size(badge.center(), vec2(width, badge.height()))
+                    },
+                    &(index + 1).to_string(),
+                    crate::fonts::semibold(t.font_small),
+                    if on { t.on_accent } else { t.text_dim },
+                    false,
+                );
+                let text = Rect::from_min_max(pos2(badge.right() + t.space_6 + 1.0, chip.top()), chip.right_bottom() - vec2(t.space_14, 0.0));
+                super::text::paint_text(
+                    ui,
+                    text,
+                    label,
+                    if on { crate::fonts::semibold(t.font_button) } else { font },
+                    if on { accent.ink } else { t.text },
+                    false,
+                );
+            } else {
+                // Center both horizontally and vertically inside the selected pill.
+                let galley = ui.painter().layout_no_wrap(
+                    (*label).into(),
+                    if on { crate::fonts::semibold(t.font_button) } else { font.clone() },
+                    if on { accent.ink } else { t.text },
+                );
+                let at = pos2(chip.center().x - galley.size().x * 0.5, chip.center().y - galley.size().y * 0.5);
+                ui.painter().galley(at, galley, if on { accent.ink } else { t.text });
             }
-            super::text::paint_text(
-                ui,
-                {
-                    let number = (index + 1).to_string();
-                    let width = ui.painter().layout_no_wrap(number, crate::fonts::semibold(t.font_small), t.text).size().x;
-                    Rect::from_center_size(badge.center(), vec2(width, badge.height()))
-                },
-                &(index + 1).to_string(),
-                crate::fonts::semibold(t.font_small),
-                if on { t.on_accent } else { t.text_dim },
-                false,
-            );
-            let text = Rect::from_min_max(pos2(badge.right() + t.space_6 + 1.0, chip.top()), chip.right_bottom() - vec2(t.space_14, 0.0));
-            super::text::paint_text(
-                ui,
-                text,
-                label,
-                if on { crate::fonts::semibold(t.font_button) } else { font },
-                if on { accent.ink } else { t.text },
-                false,
-            );
             response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, *label));
             result.chips.push(chip.intersect(ui.clip_rect()));
             if response.clicked() {

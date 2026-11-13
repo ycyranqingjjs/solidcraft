@@ -1,0 +1,8 @@
+{"commands": [
+  {"command": "cam.setup.create", "params": {"name": "WAAM+Mill demo", "axes": "3"}},
+  {"command": "cam.op.generate", "params": {}},
+  {"command": "cam.toolpath.export_gcode", "params": {"path": "hybrid-cam-demo.ngc", "name": "hybrid-demo"}},
+  {"command": "cam.sim.seek", "params": {"s": 10}},
+  {"command": "cam.sim.collision_check", "params": {}},
+  {"command": "cam.state", "params": {}}
+]}

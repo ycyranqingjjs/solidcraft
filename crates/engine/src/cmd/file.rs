@@ -484,6 +484,10 @@ fn opened_design(
     s.replace_design(opened);
     s.disk = disk;
     s.read_only = read_only;
+    #[cfg(feature = "hybrid-cam")]
+    if let Some(cam) = solidcraft_cam::try_load_sidecar(std::path::Path::new(path)) {
+        s.cam = cam;
+    }
     let errors = s.model.results.iter().filter(|r| r.error.is_some()).count();
     let mut out = json!({"path": path, "features": s.doc.features.len(), "errors": errors, "name": s.doc.name});
     if read_only {
@@ -650,6 +654,10 @@ fn write_bytes(
     s.disk = solidcraft_io::design_lock::stamp(path);
     s.read_only = false;
     s.mark_saved();
+    #[cfg(feature = "hybrid-cam")]
+    if s.cam.setup.is_some() || !s.cam.ops.is_empty() {
+        let _ = solidcraft_cam::save_sidecar(std::path::Path::new(path), &s.cam);
+    }
     let mut out = json!({"path": path, "bytes": bytes.len(), "name": s.doc.name});
     // A newer SolidCraft's file keeps what this version can't read, and its format number. What
     // couldn't go back, because the design was changed around it, is said.

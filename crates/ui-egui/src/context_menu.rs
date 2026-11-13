@@ -438,14 +438,32 @@ pub fn items(app: &SolveApp, target: &Target) -> Vec<Item> {
         Target::Timeline { feature } => crate::timeline::feature_items(app, *feature),
         Target::Workspace => {
             let rendering = crate::render_workspace::active(app);
+            let manufacturing = crate::manufacture_workspace::active(app);
+            let simulating = crate::simulation_workspace::active(app);
+            let online = crate::online_model_workspace::active(app);
+            let free = app.session.active_sketch.is_none() && app.tool.is_none() && app.dialog.is_none() && !app.file_load.busy();
+            let design_current = !rendering && !manufacturing && !simulating && !online;
             let mut v = vec![
-                act("ui.workspace.design", "Design", "ws_design").with(json!({"workspace":"design"})).key(if rendering { "" } else { "current" }),
+                act("ui.workspace.design", "Design", "ws_design").with(json!({"workspace":"design"})).key(if design_current { "current" } else { "" }),
                 act("ui.workspace.render", "Render", "ws_render")
                     .with(json!({"workspace":"render"}))
                     .key(if rendering { "current" } else { "" })
-                    .on(app.session.active_sketch.is_none() && app.tool.is_none() && app.dialog.is_none() && !app.file_load.busy()),
+                    .on(free),
+                // Manufacture / Simulation stay clickable; enter() reports why a switch was refused.
+                act("ui.workspace.manufacture", "Manufacture", "box")
+                    .with(json!({"workspace":"manufacture"}))
+                    .key(if manufacturing { "current" } else { "" })
+                    .on(true),
+                act("ui.workspace.simulation", "Simulation", "play")
+                    .with(json!({"workspace":"simulation"}))
+                    .key(if simulating { "current" } else { "" })
+                    .on(true),
+                act("ui.workspace.online_model", "Online Model", "web")
+                    .with(json!({"workspace":"online_model","url": crate::online_model_workspace::DEFAULT_URL}))
+                    .key(if online { "current" } else { "" })
+                    .on(true),
             ];
-            for (w, icon) in [("Animation", "ws_animate"), ("Simulation", ""), ("Manufacture", ""), ("Drawing", "ws_drawing")] {
+            for (w, icon) in [("Animation", "ws_animate"), ("Drawing", "ws_drawing")] {
                 v.push(act("ui.workspace", w, icon).key("coming later").on(false));
             }
             v
@@ -1827,11 +1845,28 @@ pub fn run_item(app: &mut SolveApp, item: &Item, at: Pos2) {
             }
         }
         "ui.historyShowHidden" => app.tree.history_show_hidden = p["show"].as_bool().unwrap_or(false),
-        "ui.workspace" | "ui.workspace.design" | "ui.workspace.render" => {
-            if let Some(workspace) = p.get("workspace").and_then(Value::as_str)
-                && let Err(e) = crate::render_workspace::enter(app, workspace == "render")
-            {
-                app.set_status(e, true);
+        "ui.workspace.online_model" | "ui.workspace" | "ui.workspace.design" | "ui.workspace.render" | "ui.workspace.manufacture" | "ui.workspace.simulation" => {
+            if let Some(workspace) = p.get("workspace").and_then(Value::as_str) {
+                if workspace == "online_model"
+                    && let Some(url) = p.get("url").and_then(Value::as_str)
+                {
+                    app.online_model_workspace.url = url.to_string();
+                }
+                let result = match workspace {
+                    "render" => crate::render_workspace::enter(app, true),
+                    "manufacture" => crate::manufacture_workspace::enter(app, true),
+                    "simulation" => crate::simulation_workspace::enter(app, true),
+                    "online_model" => crate::online_model_workspace::enter(app, true),
+                    _ => {
+                        let _ = crate::manufacture_workspace::enter(app, false);
+                        let _ = crate::simulation_workspace::enter(app, false);
+                        let _ = crate::online_model_workspace::enter(app, false);
+                        crate::render_workspace::enter(app, false)
+                    }
+                };
+                if let Err(e) = result {
+                    app.set_status(e, true);
+                }
             }
         }
         "ui.findJoint" => {
@@ -3490,17 +3525,35 @@ mod workspace_menu_tests {
         h.call("ui.resize", json!({"width":1200,"height":1000}));
         h.step(&json!({"click":{"handle":"ribbon:workspace"}})).unwrap();
         let opener = rect_of("ribbon:workspace").unwrap();
-        let rows: Vec<_> = ["design", "render", "animation", "simulation", "manufacture", "drawing"]
+        let rows: Vec<_> = ["design", "render", "manufacture", "simulation", "animation", "drawing"]
             .iter()
             .map(|slug| rect_of(&format!("workspace:menu:{slug}")).unwrap())
             .collect();
         assert!(rows.windows(2).all(|pair| pair[0].bottom() <= pair[1].top()));
         assert!(rows[0].top() > opener.bottom());
         assert_eq!(rows[0].width(), 450.0);
-        assert!(items(&h.app, &Target::Workspace).iter().skip(2).all(|item| !item.enabled));
+        // Animation / Drawing stay planned; Manufacture / Simulation are available.
+        let menu = items(&h.app, &Target::Workspace);
+        assert!(menu.iter().find(|i| i.id == "ui.workspace.manufacture").unwrap().enabled);
+        assert!(menu.iter().find(|i| i.id == "ui.workspace.simulation").unwrap().enabled);
+        assert!(menu.iter().filter(|i| i.shortcut == "coming later").all(|i| !i.enabled));
         h.step(&json!({"click":{"handle":"workspace:menu:animation"}})).unwrap();
         assert!(!crate::render_workspace::active(&h.app));
         assert!(h.app.viewport.context_menu.is_some());
+        h.step(&json!({"click":{"handle":"workspace:menu:manufacture"}})).unwrap();
+        assert!(crate::manufacture_workspace::active(&h.app));
+        h.frames(2);
+        assert!(crate::manufacture_workspace::active(&h.app), "sync_context must keep MANUFACTURE tab");
+        h.step(&json!({"click":{"handle":"ribbon:workspace"}})).unwrap();
+        h.step(&json!({"click":{"handle":"workspace:menu:simulation"}})).unwrap();
+        assert!(crate::simulation_workspace::active(&h.app));
+        h.frames(2);
+        assert!(crate::simulation_workspace::active(&h.app), "sync_context must keep SIMULATION tab");
+        h.step(&json!({"click":{"handle":"ribbon:workspace"}})).unwrap();
+        h.step(&json!({"click":{"handle":"workspace:menu:design"}})).unwrap();
+        assert!(!crate::manufacture_workspace::active(&h.app));
+        assert!(!crate::simulation_workspace::active(&h.app));
+        h.step(&json!({"click":{"handle":"ribbon:workspace"}})).unwrap();
         h.step(&json!({"click":{"handle":"workspace:menu:render"}})).unwrap();
         assert!(crate::render_workspace::active(&h.app));
         h.step(&json!({"click":{"handle":"ribbon:workspace"}})).unwrap();

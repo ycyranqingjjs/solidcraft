@@ -9,10 +9,12 @@ license.workspace = true
 workspace = true
 
 [features]
-default = []
+default = ["hybrid-cam"]
 # Optional authored texture/HDR bytes; the command registry and metadata remain available.
 bundled-render-library = []
 raytrace-cpu = ["solidcraft-render/raytrace-cpu"]
+# Hybrid WAAM + mill CAM (fork). Keep behind a feature so upstream sync can disable wiring.
+hybrid-cam = ["dep:solidcraft-cam"]
 # Turns on the parameter-contract audit recorder (`SOLIDCRAFT_PARAM_AUDIT`, see
 # `src/schema/record.rs`), for checking a new contract against the whole test suite.
 param-audit = []
@@ -44,6 +46,7 @@ solidcraft-io = { workspace = true }
 solidcraft-render = { workspace = true }
 solidcraft-profile = { workspace = true }
 # reference pictures for inspect.compare_picture (PNG and JPEG decode, PNG encode)
+solidcraft-cam = { workspace = true, optional = true }
 image = { workspace = true, features = ["jpeg"] }
 serde = { workspace = true }
 serde_json = { workspace = true }

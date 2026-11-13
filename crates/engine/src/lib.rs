@@ -62,6 +62,8 @@ pub use solidcraft_kernel as kernel;
 pub use solidcraft_profile as profile;
 pub use solidcraft_render as render;
 pub use solidcraft_sketch as sketch;
+#[cfg(feature = "hybrid-cam")]
+pub use solidcraft_cam as cam_lib;
 
 /// Longest accepted request line on the JSON-lines channels (MCP over stdio and the control
 /// server over loopback), so both refuse runaway input at the same size.
@@ -638,6 +640,9 @@ pub struct Session {
     pub(crate) evaluations: usize,
     /// Resolved associative trace inputs, independent of the document revision and view state.
     pub(crate) motion_traces: cmd::motion::associative::Cache,
+    /// Hybrid CAM session state (setup, ops, sim, devices). Not saved with the design yet.
+    #[cfg(feature = "hybrid-cam")]
+    pub cam: solidcraft_cam::CamSession,
 }
 
 /// A sketch changed by one frame of an interactive gesture (`live: true`).
@@ -874,6 +879,8 @@ impl Session {
             motion_traces: Default::default(),
             command_check: None,
             crash_journal: false,
+            #[cfg(feature = "hybrid-cam")]
+            cam: Default::default(),
         }
     }
 
@@ -1989,6 +1996,8 @@ impl Session {
             motion_traces: self.motion_traces.clone(),
             command_check: self.command_check.clone(),
             crash_journal: false,
+            #[cfg(feature = "hybrid-cam")]
+            cam: self.cam.clone(),
         }
     }
 

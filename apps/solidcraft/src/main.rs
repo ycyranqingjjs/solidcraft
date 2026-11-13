@@ -35,6 +35,8 @@ mod native_crash;
 mod native_crash_macos;
 #[cfg(target_os = "windows")]
 mod native_frame;
+#[cfg(target_os = "windows")]
+mod online_webview;
 #[cfg(target_os = "macos")]
 mod native_menu;
 mod nav_bridge;
@@ -105,6 +107,9 @@ struct App {
     dialog_folder: DialogFolder,
     /// Settings go to `app.ron` in the frame they change (#8275).
     prefs_writer: PrefsWriter,
+    /// Online Model workspace: WebView2 child over the content rect (Windows).
+    #[cfg(target_os = "windows")]
+    online_webview: online_webview::OnlineWebview,
 }
 
 /// Settings written to the settings file soon after they change (#8275). eframe saves them
@@ -278,6 +283,8 @@ impl eframe::App for App {
     }
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         content_ui(&mut self.solve, ui);
+        #[cfg(target_os = "windows")]
+        self.online_webview.sync(&self.solve, ui.ctx(), frame);
         // After the frame's UI, so a setting changed in it (Preferences' OK) is written now.
         let now = std::time::Instant::now();
         if self.prefs_writer.due(ui.input(|i| i.events.iter().any(changes_settings)), now)
@@ -305,6 +312,8 @@ impl eframe::App for App {
         solidcraft_ui_egui::recovery_ui::close(&mut self.solve);
         // A GPU path tracer setup still running did not stop the app (#9236).
         solidcraft_ui_egui::render_workspace::close(&mut self.solve);
+        #[cfg(target_os = "windows")]
+        self.online_webview.close();
         solidcraft_ui_egui::open_elsewhere::close(&mut self.solve);
         // Before a restart (`Drop for App`) starts the next instance, which would otherwise get
         // nothing from the 3D mouse driver (`solidcraft_3dx_client::stop`).
@@ -1316,6 +1325,8 @@ fn main() -> eframe::Result {
                 native_menu,
                 nav_bridge,
                 dialog_folder,
+                #[cfg(target_os = "windows")]
+                online_webview: online_webview::OnlineWebview::default(),
             }))
         }),
     );

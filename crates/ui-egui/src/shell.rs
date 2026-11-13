@@ -134,7 +134,7 @@ pub(crate) fn panel_bounds(app: &SolveApp, mut available: Rect) -> Rect {
     for card in &app.shell.cards {
         available.min.y = within(card.bottom(), available.top(), available.bottom());
     }
-    if crate::render_workspace::active(app) {
+    if crate::render_workspace::active(app) || crate::cam_workspace::active(app) || crate::online_model_workspace::active(app) {
         let bottom = app.shell.cards.iter().map(|r| r.bottom()).fold(available.top() - Tokens::get().space_8, f32::max);
         available.min.y = (bottom + Tokens::get().space_8).min(available.bottom());
     }

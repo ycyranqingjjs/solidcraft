@@ -4,7 +4,10 @@ use solidcraft_geom::{Aabb3, Mesh};
 
 use crate::ops::{face_clear, pocket_clear, profile_contour, rest_rough};
 use crate::setup::{MillStrategy, OpKind, OpParams, PathPattern, Setup};
-use crate::slice::{SliceBounds, concentric_offsets, offset_polygon, slice_bounds, slice_contour};
+use crate::slice::{
+    SliceBounds, SliceRegion, concentric_offsets, hatch_intervals_x, hatch_intervals_y, offset_polygon, slice_bounds,
+    slice_contour, slice_regions,
+};
 use crate::toolpath::{MoveKind, Toolpath};
 use crate::{CamError, Result};
 
@@ -124,14 +127,16 @@ fn mill_op(g: &GenerateParams<'_>, finish: bool) -> Result<Toolpath> {
         return Err(CamError::msg("stepover must be in (0, 1]"));
     }
     let axis = effective_axis(g);
-    let strategy = if p.stock_mode && !finish {
+    let strategy_raw = if p.stock_mode && !finish {
         MillStrategy::Rest
     } else {
         p.mill_strategy
     };
-    if strategy == MillStrategy::Rest || (p.stock_mode && matches!(g.kind, OpKind::MillRough)) {
+    if strategy_raw == MillStrategy::Rest || (p.stock_mode && matches!(g.kind, OpKind::MillRough)) {
         return rest_rough(g.setup.stock, g.prior_envelope, g.mesh, p, axis);
     }
+    // FreeCAD Path extras (drilling/helix/adaptive/…) map onto 2.5D generators for now.
+    let strategy = strategy_raw.effective_2d();
 
     let mut region = stock_region(g.setup, g.prior_envelope);
     if let Some(zmin) = p.region_z_min {
@@ -142,7 +147,8 @@ fn mill_op(g: &GenerateParams<'_>, finish: bool) -> Result<Toolpath> {
     }
     let inset = p.tool_diameter * 0.5 + if finish { 0.0 } else { p.allowance.max(0.0) };
     let stepdown = p.stepdown.max(0.1);
-    let clear_z = region.max.z + p.clear_z.max(0.0);
+    let clear_extra = if p.safe_z > 0.0 { p.safe_z } else { p.clear_z.max(0.0) };
+    let clear_z = region.max.z + clear_extra;
     let bottom_final = if finish {
         region.min.z
     } else {
@@ -172,6 +178,15 @@ fn mill_op(g: &GenerateParams<'_>, finish: bool) -> Result<Toolpath> {
             MillStrategy::Pocket | MillStrategy::Rest => {
                 pocket_clear(&mut tp, g.mesh, b, bottom, p, layer, axis, clear_z, finish || pass + 1 == levels.len());
             }
+            // Unreachable after effective_2d(); keep arms for exhaustiveness.
+            MillStrategy::Drilling
+            | MillStrategy::Helix
+            | MillStrategy::Adaptive
+            | MillStrategy::Engrave
+            | MillStrategy::Pocket3d
+            | MillStrategy::Surface3d => {
+                pocket_clear(&mut tp, g.mesh, b, bottom, p, layer, axis, clear_z, finish || pass + 1 == levels.len());
+            }
         }
     }
     if tp.is_empty() {
@@ -188,7 +203,9 @@ fn waam_layers(g: &GenerateParams<'_>) -> Result<Toolpath> {
     let bead_w = p.effective_bead_width();
     let bead_r = (bead_w * 0.5).max(0.25);
     let region = stock_region(g.setup, g.prior_envelope);
-    let step = (bead_w * p.stepover.max(0.1)).max(0.5);
+    // Cura-like: denser infill → tighter hatch (infill_density 0..=1); stepover still scales.
+    let density = p.infill_density.clamp(0.05, 1.0);
+    let step = (bead_w * p.stepover.max(0.1) / density).max(bead_w * 0.35);
     let stock = g.setup.stock;
     let mut z_lo = p.region_z_min.unwrap_or(region.min.z).max(stock.min.z);
     let z_hi = p.region_z_max.unwrap_or(stock.max.z).min(stock.max.z);
@@ -215,9 +232,14 @@ fn waam_layers(g: &GenerateParams<'_>) -> Result<Toolpath> {
             }
         }
         let layer_z = if z > z1 + 1e-9 { z1.min(z_lo + p.layer_height * (layer as f64 + 1.0)) } else { z };
+        let regions = if let Some(mesh) = g.mesh {
+            slice_regions(mesh, layer_z)
+        } else {
+            Vec::new()
+        };
         let b = match layer_bounds(g, layer_z, bead_r) {
             Ok(b) => b,
-            Err(_) => {
+            Err(_) if regions.is_empty() => {
                 layer = layer.saturating_add(1);
                 z += p.layer_height;
                 if max_layers.is_some() && layer >= max_layers.unwrap_or(0) {
@@ -225,34 +247,55 @@ fn waam_layers(g: &GenerateParams<'_>) -> Result<Toolpath> {
                 }
                 continue;
             }
+            Err(_) => {
+                // Fall back to union of region bounds when inset stock AABB fails.
+                match regions.first().and_then(|r| r.bounds()).and_then(|sb| sb.inset(bead_r * 0.25)) {
+                    Some(b) => b,
+                    None => {
+                        layer = layer.saturating_add(1);
+                        z += p.layer_height;
+                        continue;
+                    }
+                }
+            }
         };
-        // Lead-in: rapid + feed approach (arc off), then deposit.
-        push_wp(&mut tp, Vec3::new(b.min_x, b.min_y, clear_z), MoveKind::Rapid, 0.0, Some(layer), axis);
-        push_wp(&mut tp, Vec3::new(b.min_x, b.min_y, layer_z), MoveKind::Feed, p.feed, Some(layer), axis);
 
-        let outline = if let Some(mesh) = g.mesh {
-            let raw = slice_contour(mesh, layer_z);
-            offset_polygon(&raw, -bead_r * 0.25, layer_z)
+        if regions.is_empty() {
+            // No mesh topology — legacy AABB fill (stock-only).
+            push_wp(&mut tp, Vec3::new(b.min_x, b.min_y, clear_z), MoveKind::Rapid, 0.0, Some(layer), axis);
+            push_wp(&mut tp, Vec3::new(b.min_x, b.min_y, layer_z), MoveKind::Feed, p.feed, Some(layer), axis);
+            match p.pattern {
+                PathPattern::Contour => waam_zigzag_fill(&mut tp, b, layer_z, step, p.feed, layer, axis),
+                PathPattern::Weave => waam_weave_fill(&mut tp, b, layer_z, step, p.feed, layer, axis),
+                PathPattern::Zigzag => waam_zigzag_fill(&mut tp, b, layer_z, step, p.feed, layer, axis),
+            }
+            push_wp(&mut tp, Vec3::new(b.min_x, b.max_y, clear_z), MoveKind::Rapid, 0.0, Some(layer), axis);
         } else {
-            Vec::new()
-        };
-
-        match p.pattern {
-            PathPattern::Contour => {
-                waam_contour_fill(&mut tp, &outline, b, layer_z, bead_w, step, p.feed, layer, axis);
-            }
-            PathPattern::Weave => {
-                waam_perimeter(&mut tp, &outline, p.feed, layer, axis);
-                waam_weave_fill(&mut tp, b, layer_z, step, p.feed, layer, axis);
-            }
-            PathPattern::Zigzag => {
-                waam_perimeter(&mut tp, &outline, p.feed, layer, axis);
-                waam_zigzag_fill(&mut tp, b, layer_z, step, p.feed, layer, axis);
+            // Cura-like: walls (outer + holes) then clipped infill — holes stay open.
+            let wall_inset = bead_r * 0.35;
+            let wall_feed = if p.wall_feed > 0.0 { p.wall_feed } else { p.feed };
+            let infill_feed = if p.infill_feed > 0.0 { p.infill_feed } else { p.feed };
+            let wall_lines = p.wall_line_count.max(1);
+            for region in &regions {
+                waam_region_layer(
+                    &mut tp,
+                    region,
+                    layer_z,
+                    clear_z,
+                    wall_inset,
+                    bead_w,
+                    step,
+                    wall_feed,
+                    infill_feed,
+                    layer,
+                    axis,
+                    p.pattern,
+                    wall_lines,
+                    p.infill_before_walls,
+                );
             }
         }
 
-        // Lead-out / retract (arc off).
-        push_wp(&mut tp, Vec3::new(b.min_x, b.max_y, clear_z), MoveKind::Rapid, 0.0, Some(layer), axis);
         layer = layer.saturating_add(1);
         z += p.layer_height;
         if max_layers.is_some() && layer >= max_layers.unwrap_or(0) {
@@ -272,11 +315,130 @@ fn waam_perimeter(tp: &mut Toolpath, outline: &[Vec3], feed: f64, layer: u32, ax
     if outline.len() < 3 {
         return;
     }
+    if let Some(first) = outline.first() {
+        // Travel above then plunge — avoid dragging deposit across holes.
+        if let Some(last) = tp.points.last() {
+            if (last.p.x - first.x).hypot(last.p.y - first.y) > 1e-3 {
+                let clear = first.z + 2.0;
+                push_wp(tp, Vec3::new(last.p.x, last.p.y, clear.max(last.p.z)), MoveKind::Rapid, 0.0, Some(layer), axis);
+                push_wp(tp, Vec3::new(first.x, first.y, clear.max(first.z)), MoveKind::Rapid, 0.0, Some(layer), axis);
+                push_wp(tp, *first, MoveKind::Feed, feed, Some(layer), axis);
+            }
+        }
+    }
     for pt in outline {
         push_wp(tp, *pt, MoveKind::Deposit, feed, Some(layer), axis);
     }
     if let Some(first) = outline.first() {
         push_wp(tp, *first, MoveKind::Deposit, feed, Some(layer), axis);
+    }
+}
+
+/// One Z layer for a solid region: walls (outer + holes) + clipped infill (Cura-style).
+fn waam_region_layer(
+    tp: &mut Toolpath,
+    region: &SliceRegion,
+    z: f64,
+    clear_z: f64,
+    wall_inset: f64,
+    bead_w: f64,
+    step: f64,
+    wall_feed: f64,
+    infill_feed: f64,
+    layer: u32,
+    axis: Vec3,
+    pattern: PathPattern,
+    wall_lines: u32,
+    infill_before_walls: bool,
+) {
+    let wall_step = bead_w.max(0.5);
+    let mut outer_rings = Vec::new();
+    let mut cur = offset_polygon(&region.outer, -wall_inset, z);
+    if cur.len() >= 3 {
+        outer_rings.push(cur.clone());
+        for _ in 1..wall_lines {
+            let next = offset_polygon(&cur, -wall_step, z);
+            if next.len() < 3 {
+                break;
+            }
+            outer_rings.push(next.clone());
+            cur = next;
+        }
+    }
+    let Some(outer_wall) = outer_rings.first().cloned() else { return };
+
+    let mut hole_walls = Vec::new();
+    for hole in &region.holes {
+        let mut hcur = offset_polygon(hole, wall_inset, z);
+        if hcur.len() < 3 {
+            continue;
+        }
+        hole_walls.push(hcur.clone());
+        for _ in 1..wall_lines {
+            let next = offset_polygon(&hcur, wall_step, z);
+            if next.len() < 3 {
+                break;
+            }
+            hole_walls.push(next.clone());
+            hcur = next;
+        }
+    }
+
+    let fill_outer = outer_rings.last().cloned().unwrap_or(outer_wall.clone());
+    let fill_holes: Vec<_> = if hole_walls.is_empty() {
+        Vec::new()
+    } else {
+        // Innermost hole wall (most expanded into solid) for fill clip.
+        hole_walls.iter().cloned().collect()
+    };
+    let fill_region = SliceRegion { outer: fill_outer, holes: fill_holes, z };
+    let Some(b) = fill_region.bounds().and_then(|sb| sb.inset(step * 0.25)) else {
+        return;
+    };
+
+    let deposit_walls = |tp: &mut Toolpath| {
+        if let Some(first) = outer_rings.first().and_then(|r| r.first()) {
+            push_wp(tp, Vec3::new(first.x, first.y, clear_z), MoveKind::Rapid, 0.0, Some(layer), axis);
+            push_wp(tp, *first, MoveKind::Feed, wall_feed, Some(layer), axis);
+        }
+        for ring in &outer_rings {
+            waam_perimeter(tp, ring, wall_feed, layer, axis);
+        }
+        for ring in &hole_walls {
+            waam_perimeter(tp, ring, wall_feed, layer, axis);
+        }
+    };
+    let deposit_infill = |tp: &mut Toolpath| {
+        match pattern {
+            PathPattern::Contour => {
+                let rings = concentric_offsets(&outer_wall, step.max(bead_w * 0.5), z, 32);
+                for ring in rings {
+                    if let Some(c) = ring.first() {
+                        if crate::slice::point_in_region(&fill_region, c.x, c.y) {
+                            waam_perimeter(tp, &ring, infill_feed, layer, axis);
+                        }
+                    }
+                }
+            }
+            PathPattern::Weave => {
+                waam_zigzag_fill_clipped(tp, &fill_region, b, z, step, infill_feed, layer, axis);
+                waam_weave_x_clipped(tp, &fill_region, b, z, step, infill_feed, layer, axis);
+            }
+            PathPattern::Zigzag => {
+                waam_zigzag_fill_clipped(tp, &fill_region, b, z, step, infill_feed, layer, axis);
+            }
+        }
+    };
+
+    if infill_before_walls {
+        deposit_infill(tp);
+        deposit_walls(tp);
+    } else {
+        deposit_walls(tp);
+        deposit_infill(tp);
+    }
+    if let Some(first) = outer_wall.first() {
+        push_wp(tp, Vec3::new(first.x, first.y, clear_z), MoveKind::Rapid, 0.0, Some(layer), axis);
     }
 }
 
@@ -292,8 +454,47 @@ fn waam_zigzag_fill(tp: &mut Toolpath, b: SliceBounds, z: f64, step: f64, feed: 
     }
 }
 
+fn waam_zigzag_fill_clipped(
+    tp: &mut Toolpath,
+    region: &SliceRegion,
+    b: SliceBounds,
+    z: f64,
+    step: f64,
+    feed: f64,
+    layer: u32,
+    axis: Vec3,
+) {
+    let mut y = b.min_y;
+    let mut flip = false;
+    while y <= b.max_y + 1e-9 {
+        let mut spans = hatch_intervals_x(region, y, b.min_x, b.max_x);
+        if flip {
+            spans.reverse();
+            for s in &mut spans {
+                *s = (s.1, s.0);
+            }
+        }
+        for (x0, x1) in spans {
+            if (x1 - x0).abs() < step * 0.1 {
+                continue;
+            }
+            // Rapid between spans (across holes).
+            if let Some(last) = tp.points.last() {
+                if last.kind == MoveKind::Deposit && (last.p.x - x0).hypot(last.p.y - y) > step {
+                    push_wp(tp, Vec3::new(last.p.x, last.p.y, z + 1.0), MoveKind::Rapid, 0.0, Some(layer), axis);
+                    push_wp(tp, Vec3::new(x0, y, z + 1.0), MoveKind::Rapid, 0.0, Some(layer), axis);
+                    push_wp(tp, Vec3::new(x0, y, z), MoveKind::Feed, feed, Some(layer), axis);
+                }
+            }
+            push_wp(tp, Vec3::new(x0, y, z), MoveKind::Deposit, feed, Some(layer), axis);
+            push_wp(tp, Vec3::new(x1, y, z), MoveKind::Deposit, feed, Some(layer), axis);
+        }
+        y += step;
+        flip = !flip;
+    }
+}
+
 fn waam_weave_fill(tp: &mut Toolpath, b: SliceBounds, z: f64, step: f64, feed: f64, layer: u32, axis: Vec3) {
-    // Cross-hatch: zigzag in Y then in X (simplified weave).
     waam_zigzag_fill(tp, b, z, step, feed, layer, axis);
     let mut x = b.min_x;
     let mut flip = false;
@@ -306,25 +507,35 @@ fn waam_weave_fill(tp: &mut Toolpath, b: SliceBounds, z: f64, step: f64, feed: f
     }
 }
 
-fn waam_contour_fill(
+fn waam_weave_x_clipped(
     tp: &mut Toolpath,
-    outline: &[Vec3],
+    region: &SliceRegion,
     b: SliceBounds,
     z: f64,
-    bead_w: f64,
     step: f64,
     feed: f64,
     layer: u32,
     axis: Vec3,
 ) {
-    if outline.len() >= 3 {
-        waam_perimeter(tp, outline, feed, layer, axis);
-        let rings = concentric_offsets(outline, step.max(bead_w * 0.5), z, 32);
-        for ring in rings {
-            waam_perimeter(tp, &ring, feed, layer, axis);
+    let mut x = b.min_x;
+    let mut flip = false;
+    while x <= b.max_x + 1e-9 {
+        let mut spans = hatch_intervals_y(region, x, b.min_y, b.max_y);
+        if flip {
+            spans.reverse();
+            for s in &mut spans {
+                *s = (s.1, s.0);
+            }
         }
-    } else {
-        waam_zigzag_fill(tp, b, z, step, feed, layer, axis);
+        for (y0, y1) in spans {
+            if (y1 - y0).abs() < step * 0.1 {
+                continue;
+            }
+            push_wp(tp, Vec3::new(x, y0, z), MoveKind::Deposit, feed, Some(layer), axis);
+            push_wp(tp, Vec3::new(x, y1, z), MoveKind::Deposit, feed, Some(layer), axis);
+        }
+        x += step;
+        flip = !flip;
     }
 }
 
@@ -494,7 +705,9 @@ mod tests {
         cam.apply_hybrid_template(deposit, OpParams::default(), OpParams::default());
         let waam: Vec<_> = cam.ops.iter().filter(|o| o.kind == OpKind::WaamDeposit).collect();
         assert_eq!(waam.len(), 2);
+        // Stock Z=10 → half-band 5 mm @ 1 mm → at least 5 layers (fill band).
         assert_eq!(waam[0].params.max_layers, Some(5));
+        assert!(waam[0].params.region_z_max.is_some());
         assert_eq!(cam.schedule.phases.len(), 4);
     }
 }

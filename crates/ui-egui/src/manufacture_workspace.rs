@@ -68,10 +68,37 @@ impl Stage {
 
     fn tools(self) -> &'static [RibbonTool] {
         match self {
-            Stage::Prepare => &[RibbonTool::LayerSpacing, RibbonTool::Axes],
+            Stage::Prepare => &[RibbonTool::LayerSpacing, RibbonTool::Axes, RibbonTool::AutoOrient, RibbonTool::FramePlate],
             Stage::Material => &[RibbonTool::Wire, RibbonTool::Stock],
-            Stage::Additive => &[RibbonTool::Quality, RibbonTool::Strength, RibbonTool::Speed, RibbonTool::Support, RibbonTool::Other],
-            Stage::Subtractive => &[RibbonTool::Tool, RibbonTool::Process, RibbonTool::Precision, RibbonTool::Other],
+            // Cura-aligned WAAM/FDM categories (Basic + All visibility).
+            Stage::Additive => &[
+                RibbonTool::Quality,
+                RibbonTool::Walls,
+                RibbonTool::TopBottom,
+                RibbonTool::Infill,
+                RibbonTool::WaamMaterial,
+                RibbonTool::Speed,
+                RibbonTool::Travel,
+                RibbonTool::Cooling,
+                RibbonTool::Support,
+                RibbonTool::Adhesion,
+                RibbonTool::DualExtrusion,
+                RibbonTool::MeshFixes,
+                RibbonTool::SpecialModes,
+                RibbonTool::Experimental,
+            ],
+            // FreeCAD Path / CAM–aligned mill categories.
+            Stage::Subtractive => &[
+                RibbonTool::Tool,
+                RibbonTool::MillOperations,
+                RibbonTool::MillHeights,
+                RibbonTool::MillFeeds,
+                RibbonTool::MillDressup,
+                RibbonTool::MillCoolant,
+                RibbonTool::Mill3D,
+                RibbonTool::MillPost,
+                RibbonTool::Other,
+            ],
         }
     }
 
@@ -85,15 +112,34 @@ impl Stage {
 pub enum RibbonTool {
     LayerSpacing,
     Axes,
+    AutoOrient,
+    FramePlate,
     Wire,
     Stock,
     Quality,
-    Strength,
+    Walls,
+    TopBottom,
+    Infill,
+    WaamMaterial,
     Speed,
+    Travel,
+    Cooling,
     Support,
+    Adhesion,
+    DualExtrusion,
+    MeshFixes,
+    SpecialModes,
+    Experimental,
     Tool,
     Process,
     Precision,
+    MillOperations,
+    MillHeights,
+    MillFeeds,
+    MillDressup,
+    MillCoolant,
+    Mill3D,
+    MillPost,
     Other,
 }
 
@@ -102,15 +148,34 @@ impl RibbonTool {
         match self {
             RibbonTool::LayerSpacing => "layer_spacing",
             RibbonTool::Axes => "axes",
+            RibbonTool::AutoOrient => "auto_orient",
+            RibbonTool::FramePlate => "frame_plate",
             RibbonTool::Wire => "wire",
             RibbonTool::Stock => "stock",
             RibbonTool::Quality => "quality",
-            RibbonTool::Strength => "strength",
+            RibbonTool::Walls => "walls",
+            RibbonTool::TopBottom => "top_bottom",
+            RibbonTool::Infill => "infill",
+            RibbonTool::WaamMaterial => "waam_material",
             RibbonTool::Speed => "speed",
+            RibbonTool::Travel => "travel",
+            RibbonTool::Cooling => "cooling",
             RibbonTool::Support => "support",
+            RibbonTool::Adhesion => "adhesion",
+            RibbonTool::DualExtrusion => "dual_extrusion",
+            RibbonTool::MeshFixes => "mesh_fixes",
+            RibbonTool::SpecialModes => "special_modes",
+            RibbonTool::Experimental => "experimental",
             RibbonTool::Tool => "tool",
             RibbonTool::Process => "process",
             RibbonTool::Precision => "precision",
+            RibbonTool::MillOperations => "mill_operations",
+            RibbonTool::MillHeights => "mill_heights",
+            RibbonTool::MillFeeds => "mill_feeds",
+            RibbonTool::MillDressup => "mill_dressup",
+            RibbonTool::MillCoolant => "mill_coolant",
+            RibbonTool::Mill3D => "mill_3d",
+            RibbonTool::MillPost => "mill_post",
             RibbonTool::Other => "other",
         }
     }
@@ -119,15 +184,34 @@ impl RibbonTool {
         match self {
             RibbonTool::LayerSpacing => "ui.cam_ribbon_layer_spacing",
             RibbonTool::Axes => "ui.cam_ribbon_axes",
+            RibbonTool::AutoOrient => "ui.cam_auto_orient",
+            RibbonTool::FramePlate => "ui.cam_frame_plate",
             RibbonTool::Wire => "ui.cam_ribbon_wire",
             RibbonTool::Stock => "ui.cam_ribbon_stock",
             RibbonTool::Quality => "ui.cam_ribbon_quality",
-            RibbonTool::Strength => "ui.cam_ribbon_strength",
+            RibbonTool::Walls => "ui.cam_ribbon_walls",
+            RibbonTool::TopBottom => "ui.cam_ribbon_top_bottom",
+            RibbonTool::Infill => "ui.cam_ribbon_infill",
+            RibbonTool::WaamMaterial => "ui.cam_ribbon_waam_material",
             RibbonTool::Speed => "ui.cam_ribbon_speed",
+            RibbonTool::Travel => "ui.cam_ribbon_travel",
+            RibbonTool::Cooling => "ui.cam_ribbon_cooling",
             RibbonTool::Support => "ui.cam_ribbon_support",
+            RibbonTool::Adhesion => "ui.cam_ribbon_adhesion",
+            RibbonTool::DualExtrusion => "ui.cam_ribbon_dual",
+            RibbonTool::MeshFixes => "ui.cam_ribbon_mesh_fixes",
+            RibbonTool::SpecialModes => "ui.cam_ribbon_special",
+            RibbonTool::Experimental => "ui.cam_ribbon_experimental",
             RibbonTool::Tool => "ui.cam_ribbon_tool",
             RibbonTool::Process => "ui.cam_ribbon_process",
             RibbonTool::Precision => "ui.cam_ribbon_precision",
+            RibbonTool::MillOperations => "ui.cam_ribbon_mill_ops",
+            RibbonTool::MillHeights => "ui.cam_ribbon_mill_heights",
+            RibbonTool::MillFeeds => "ui.cam_ribbon_mill_feeds",
+            RibbonTool::MillDressup => "ui.cam_ribbon_mill_dressup",
+            RibbonTool::MillCoolant => "ui.cam_ribbon_mill_coolant",
+            RibbonTool::Mill3D => "ui.cam_ribbon_mill_3d",
+            RibbonTool::MillPost => "ui.cam_ribbon_mill_post",
             RibbonTool::Other => "ui.cam_ribbon_other",
         }
     }
@@ -136,15 +220,34 @@ impl RibbonTool {
         match self {
             RibbonTool::LayerSpacing => "extrude",
             RibbonTool::Axes => "axis_two_planes",
+            RibbonTool::AutoOrient => "align",
+            RibbonTool::FramePlate => "fit",
             RibbonTool::Wire => "style_wireframe",
             RibbonTool::Stock => "box",
             RibbonTool::Quality => "render_quality",
-            RibbonTool::Strength => "rib",
+            RibbonTool::Walls => "extrude",
+            RibbonTool::TopBottom => "box",
+            RibbonTool::Infill => "rib",
+            RibbonTool::WaamMaterial => "style_wireframe",
             RibbonTool::Speed => "play",
+            RibbonTool::Travel => "export",
+            RibbonTool::Cooling => "render_quality",
             RibbonTool::Support => "ground",
+            RibbonTool::Adhesion => "align",
+            RibbonTool::DualExtrusion => "axis_two_planes",
+            RibbonTool::MeshFixes => "inspect",
+            RibbonTool::SpecialModes => "settings",
+            RibbonTool::Experimental => "section",
             RibbonTool::Tool => "hole",
             RibbonTool::Process => "settings",
             RibbonTool::Precision => "inspect",
+            RibbonTool::MillOperations => "settings",
+            RibbonTool::MillHeights => "extrude",
+            RibbonTool::MillFeeds => "play",
+            RibbonTool::MillDressup => "align",
+            RibbonTool::MillCoolant => "ground",
+            RibbonTool::Mill3D => "box",
+            RibbonTool::MillPost => "export",
             RibbonTool::Other => "section",
         }
     }
@@ -173,6 +276,71 @@ pub struct State {
     pub edit_clear_z: f64,
     pub edit_pattern: String,
     pub edit_mill_strategy: String,
+    pub edit_wall_line_count: u32,
+    pub edit_wall_thickness: f64,
+    pub edit_z_seam: String,
+    pub edit_outer_before_inner: bool,
+    pub edit_horizontal_expansion: f64,
+    pub edit_top_layers: u32,
+    pub edit_bottom_layers: u32,
+    pub edit_ironing: bool,
+    pub edit_infill_density: f64,
+    pub edit_infill_overlap: f64,
+    pub edit_infill_before_walls: bool,
+    pub edit_wfs: f64,
+    pub edit_voltage: f64,
+    pub edit_print_temperature: f64,
+    pub edit_bed_temperature: f64,
+    pub edit_retraction_enable: bool,
+    pub edit_retraction_distance: f64,
+    pub edit_retraction_speed: f64,
+    pub edit_wall_feed: f64,
+    pub edit_infill_feed: f64,
+    pub edit_travel_feed: f64,
+    pub edit_initial_layer_feed: f64,
+    pub edit_combing: bool,
+    pub edit_z_hop: f64,
+    pub edit_avoid_printed: bool,
+    pub edit_cooling_enable: bool,
+    pub edit_interpass_wait_s: f64,
+    pub edit_fan_speed: f64,
+    pub edit_support_enable: bool,
+    pub edit_support_angle: f64,
+    pub edit_support_density: f64,
+    pub edit_support_pattern: String,
+    pub edit_adhesion_type: String,
+    pub edit_brim_width: f64,
+    pub edit_skirt_distance: f64,
+    pub edit_dual_extrusion: bool,
+    pub edit_extruder_count: u32,
+    pub edit_remove_all_holes: bool,
+    pub edit_union_overlapping: bool,
+    pub edit_max_resolution: f64,
+    pub edit_spiralize: bool,
+    pub edit_fuzzy_skin: bool,
+    pub edit_draft_shield: bool,
+    pub edit_plunge_feed: f64,
+    pub edit_safe_z: f64,
+    pub edit_climb_mill: bool,
+    pub edit_coolant_enable: bool,
+    pub edit_coolant_mode: String,
+    pub edit_lead_in: f64,
+    pub edit_lead_out: f64,
+    pub edit_ramp_angle: f64,
+    pub edit_holding_tags: bool,
+    pub edit_tag_height: f64,
+    pub edit_tag_width: f64,
+    pub edit_dogbone: bool,
+    pub edit_finishing_passes: u32,
+    pub edit_peck_depth: f64,
+    pub edit_helix_angle: f64,
+    pub edit_post_processor: String,
+    pub edit_tool_length: f64,
+    pub edit_tool_flute_length: f64,
+    pub edit_spindle_dir: String,
+    pub edit_tool_id: String,
+    pub edit_tool_number: u32,
+    pub edit_stock_mode: bool,
     pub schedule_layers: u32,
     pub process_choice: String,
     pub synced_op: Option<u64>,
@@ -209,6 +377,71 @@ impl Default for State {
             edit_clear_z: 5.0,
             edit_pattern: "zigzag".into(),
             edit_mill_strategy: "rest".into(),
+            edit_wall_line_count: 2,
+            edit_wall_thickness: 0.0,
+            edit_z_seam: "shortest".into(),
+            edit_outer_before_inner: false,
+            edit_horizontal_expansion: 0.0,
+            edit_top_layers: 4,
+            edit_bottom_layers: 3,
+            edit_ironing: false,
+            edit_infill_density: 0.2,
+            edit_infill_overlap: 0.0,
+            edit_infill_before_walls: false,
+            edit_wfs: 4000.0,
+            edit_voltage: 22.0,
+            edit_print_temperature: 0.0,
+            edit_bed_temperature: 0.0,
+            edit_retraction_enable: true,
+            edit_retraction_distance: 1.0,
+            edit_retraction_speed: 1200.0,
+            edit_wall_feed: 0.0,
+            edit_infill_feed: 0.0,
+            edit_travel_feed: 0.0,
+            edit_initial_layer_feed: 0.0,
+            edit_combing: true,
+            edit_z_hop: 2.0,
+            edit_avoid_printed: true,
+            edit_cooling_enable: false,
+            edit_interpass_wait_s: 0.0,
+            edit_fan_speed: 0.0,
+            edit_support_enable: false,
+            edit_support_angle: 45.0,
+            edit_support_density: 0.15,
+            edit_support_pattern: "lines".into(),
+            edit_adhesion_type: "none".into(),
+            edit_brim_width: 8.0,
+            edit_skirt_distance: 3.0,
+            edit_dual_extrusion: false,
+            edit_extruder_count: 1,
+            edit_remove_all_holes: false,
+            edit_union_overlapping: false,
+            edit_max_resolution: 0.5,
+            edit_spiralize: false,
+            edit_fuzzy_skin: false,
+            edit_draft_shield: false,
+            edit_plunge_feed: 0.0,
+            edit_safe_z: 0.0,
+            edit_climb_mill: true,
+            edit_coolant_enable: false,
+            edit_coolant_mode: "none".into(),
+            edit_lead_in: 0.0,
+            edit_lead_out: 0.0,
+            edit_ramp_angle: 0.0,
+            edit_holding_tags: false,
+            edit_tag_height: 1.0,
+            edit_tag_width: 3.0,
+            edit_dogbone: false,
+            edit_finishing_passes: 0,
+            edit_peck_depth: 0.0,
+            edit_helix_angle: 5.0,
+            edit_post_processor: "linuxcnc".into(),
+            edit_tool_length: 50.0,
+            edit_tool_flute_length: 20.0,
+            edit_spindle_dir: "cw".into(),
+            edit_tool_id: String::new(),
+            edit_tool_number: 0,
+            edit_stock_mode: false,
             schedule_layers: 5,
             process_choice: "steel-waam-2mm".into(),
             synced_op: None,
@@ -403,14 +636,14 @@ fn sync_machine_from_session(app: &mut SolveApp) {
     }
 }
 
-fn stage_op_ids(app: &SolveApp) -> Vec<u64> {
-    let stage = app.manufacture_workspace.stage;
-    app.session.cam.ops.iter().filter(|o| stage.matches_kind(o.kind.as_str())).map(|o| o.id).collect()
-}
-
-fn generate_for_stage(app: &mut SolveApp) {
+pub(crate) fn generate_for_stage(app: &mut SolveApp) {
     if app.session.cam.setup.is_none() {
         let _ = app.run("cam.setup.create", json!({"template": true, "from_mesh": true}));
+        sync_prepare_from_setup(app);
+    }
+    // Ensure hybrid WAAM↔CNC ops exist before generating paths.
+    if app.session.cam.ops.iter().filter(|o| matches!(o.kind, solidcraft_engine::cam_lib::OpKind::WaamDeposit)).count() < 1 {
+        let _ = app.run("cam.template.hybrid", json!({}));
         sync_prepare_from_setup(app);
     }
     let payload = if app.manufacture_workspace.generate_selected_only {
@@ -421,23 +654,17 @@ fn generate_for_stage(app: &mut SolveApp) {
             return;
         }
     } else {
-        match app.manufacture_workspace.stage {
-            Stage::Prepare | Stage::Additive | Stage::Subtractive => {
-                let ids = stage_op_ids(app);
-                if ids.is_empty() {
-                    // Fall back to full pipeline when stage has no matching ops yet.
-                    json!({})
-                } else {
-                    json!({"ids": ids})
-                }
-            }
-            Stage::Material => json!({}),
-        }
+        // Full alternating pipeline (Prepare → WAAM → Mill → WAAM → Finish) — not stage-scoped.
+        json!({})
     };
     match app.run("cam.op.generate", payload) {
         Ok(v) => {
             let n = v.get("generated").and_then(Value::as_array).map(|a| a.len()).unwrap_or(0);
-            app.set_status(format!("{} ({n})", app.tr("ui.cam_generated")), false);
+            let pts = app.session.cam.merged_toolpath().len();
+            app.set_status(format!("{} ({n} ops, {pts} pts)", app.tr("ui.cam_generated")), false);
+            let (_, h) = preview_z_extent(app);
+            app.manufacture_workspace.preview_z = Some(h);
+            app.manufacture_workspace.clip_preview = true;
         }
         Err(e) => app.set_status(e, true),
     }
@@ -448,12 +675,7 @@ pub(crate) fn stage_bar(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
     crate::scenario::publish_rect("manufacture:stage_bar", rect);
     let labels: Vec<_> = Stage::ALL.iter().map(|s| app.tr(s.label()).to_string()).collect();
     let selected = Stage::ALL.iter().position(|s| *s == app.manufacture_workspace.stage).unwrap_or(0);
-    let gen_label = match app.manufacture_workspace.stage {
-        Stage::Prepare => app.tr_label("Generate Prepare"),
-        Stage::Material => app.tr_label("Generate All"),
-        Stage::Additive => app.tr_label("Generate WAAM"),
-        Stage::Subtractive => app.tr_label("Generate Mill"),
-    };
+    let gen_label = app.tr_label("Generate All");
     let preview_label = app.tr("ui.cam_preview");
     let actions = [
         StageAction { icon: Some("play"), label: gen_label, enabled: true, primary: true, reason: None },
@@ -503,6 +725,11 @@ pub(crate) fn stage_bar(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
         }
         if let Some(tool) = picked {
             select_ribbon_tool(app, tool);
+            match tool {
+                RibbonTool::AutoOrient => auto_orient_on_plate(app),
+                RibbonTool::FramePlate => crate::cam_workspace::frame_plate(app),
+                _ => {}
+            }
         }
     });
 }
@@ -644,29 +871,7 @@ pub(crate) fn viewport_chrome(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect)
         crate::scenario::publish_rect("manufacture:layer_rail", panel);
     }
 
-    // AUTO / frame — left of the layer rail, below the compass (not inside the view cube).
-    let tool_x = rect.right() - 100.0;
-    let mut tool_y = rect.top() + crate::viewport::AXIS_VIEW_CLEARANCE + 16.0;
-    let tools = [
-        ("auto", app.tr("ui.cam_auto_orient"), "AUTO"),
-        ("frame", app.tr("ui.cam_frame_plate"), "⌂"),
-    ];
-    for (id, tip, glyph) in tools {
-        let r = Rect::from_center_size(pos2(tool_x, tool_y), vec2(44.0, 44.0));
-        let resp = ui.interact(r, ui.scope_id().with(("cam_plate_tool", id)), Sense::click()).on_hover_text(tip);
-        ui.painter().circle_filled(r.center(), 20.0, if resp.hovered() { t.hover } else { t.panel_header });
-        ui.painter().circle_stroke(r.center(), 20.0, Stroke::new(1.0, t.border));
-        let g = ui.painter().layout_no_wrap(glyph.to_string(), egui::FontId::proportional(t.font_small), t.text);
-        ui.painter().galley(r.center() - g.size() * 0.5, g, t.text);
-        if resp.clicked() {
-            match id {
-                "auto" => auto_orient_on_plate(app),
-                _ => crate::cam_workspace::frame_plate(app),
-            }
-        }
-        crate::scenario::publish_rect(&format!("manufacture:plate_tool:{id}"), r);
-        tool_y += 52.0;
-    }
+    // AUTO / frame live under Prepare tab (setup_quick_actions) — not over the CAD plate.
 
     // Bottom-right slice / preview / send.
     let btn_h = 36.0;
@@ -836,7 +1041,7 @@ fn auto_orient_on_plate(app: &mut SolveApp) {
     }
 }
 
-fn send_to_device(app: &mut SolveApp) {
+pub(crate) fn send_to_device(app: &mut SolveApp) {
     sync_devices_from_prefs(app);
     let id = if app.preferences.cam_device_id.trim().is_empty() {
         "linuxcnc".to_string()
@@ -908,20 +1113,52 @@ fn panel(app: &mut SolveApp, ui: &mut egui::Ui) {
     match (app.manufacture_workspace.stage, app.manufacture_workspace.ribbon_tool) {
         (Stage::Prepare, RibbonTool::LayerSpacing) => layer_spacing_panel(app, ui),
         (Stage::Prepare, RibbonTool::Axes) => axes_panel(app, ui),
+        (Stage::Prepare, RibbonTool::AutoOrient) => auto_orient_panel(app, ui),
+        (Stage::Prepare, RibbonTool::FramePlate) => frame_plate_panel(app, ui),
         (Stage::Material, RibbonTool::Wire) => wire_panel(app, ui),
         (Stage::Material, RibbonTool::Stock) => stock_panel(app, ui),
         (Stage::Additive, RibbonTool::Quality) => additive_quality_panel(app, ui),
-        (Stage::Additive, RibbonTool::Strength) => additive_strength_panel(app, ui),
+        (Stage::Additive, RibbonTool::Walls) => additive_walls_panel(app, ui),
+        (Stage::Additive, RibbonTool::TopBottom) => additive_top_bottom_panel(app, ui),
+        (Stage::Additive, RibbonTool::Infill) => additive_infill_panel(app, ui),
+        (Stage::Additive, RibbonTool::WaamMaterial) => additive_material_panel(app, ui),
         (Stage::Additive, RibbonTool::Speed) => additive_speed_panel(app, ui),
+        (Stage::Additive, RibbonTool::Travel) => additive_travel_panel(app, ui),
+        (Stage::Additive, RibbonTool::Cooling) => additive_cooling_panel(app, ui),
         (Stage::Additive, RibbonTool::Support) => additive_support_panel(app, ui),
-        (Stage::Additive, RibbonTool::Other) => additive_other_panel(app, ui),
+        (Stage::Additive, RibbonTool::Adhesion) => additive_adhesion_panel(app, ui),
+        (Stage::Additive, RibbonTool::DualExtrusion) => additive_dual_panel(app, ui),
+        (Stage::Additive, RibbonTool::MeshFixes) => additive_mesh_fixes_panel(app, ui),
+        (Stage::Additive, RibbonTool::SpecialModes) => additive_special_panel(app, ui),
+        (Stage::Additive, RibbonTool::Experimental) => additive_experimental_panel(app, ui),
         (Stage::Subtractive, RibbonTool::Tool) => mill_tool_panel(app, ui),
-        (Stage::Subtractive, RibbonTool::Process) => mill_process_panel(app, ui),
-        (Stage::Subtractive, RibbonTool::Precision) => mill_precision_panel(app, ui),
+        (Stage::Subtractive, RibbonTool::Process | RibbonTool::MillOperations) => mill_operations_panel(app, ui),
+        (Stage::Subtractive, RibbonTool::Precision | RibbonTool::MillHeights) => mill_heights_panel(app, ui),
+        (Stage::Subtractive, RibbonTool::MillFeeds) => mill_feeds_panel(app, ui),
+        (Stage::Subtractive, RibbonTool::MillDressup) => mill_dressup_panel(app, ui),
+        (Stage::Subtractive, RibbonTool::MillCoolant) => mill_coolant_panel(app, ui),
+        (Stage::Subtractive, RibbonTool::Mill3D) => mill_3d_panel(app, ui),
+        (Stage::Subtractive, RibbonTool::MillPost) => mill_post_panel(app, ui),
         (Stage::Subtractive, RibbonTool::Other) => mill_other_panel(app, ui),
         _ => {
             ui.label(app.tr("ui.cam_prepare_hint"));
         }
+    }
+}
+
+fn auto_orient_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
+    ui.label(app.tr("ui.cam_ribbon_auto_orient_hint"));
+    ui.add_space(6.0);
+    if ui.button(app.tr("ui.cam_auto_orient")).clicked() {
+        auto_orient_on_plate(app);
+    }
+}
+
+fn frame_plate_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
+    ui.label(app.tr("ui.cam_ribbon_frame_plate_hint"));
+    ui.add_space(6.0);
+    if ui.button(app.tr("ui.cam_frame_plate")).clicked() {
+        crate::cam_workspace::frame_plate(app);
     }
 }
 
@@ -946,6 +1183,15 @@ fn layer_spacing_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
 
 fn axes_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
     ui.label(app.tr("ui.cam_ribbon_axes_hint"));
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        if ui.button(app.tr("ui.cam_auto_orient")).clicked() {
+            auto_orient_on_plate(app);
+        }
+        if ui.button(app.tr("ui.cam_frame_plate")).clicked() {
+            crate::cam_workspace::frame_plate(app);
+        }
+    });
     ui.add_space(4.0);
     ui.label(egui::RichText::new(app.tr("ui.cam_setup_params")).strong());
     ui.horizontal(|ui| {
@@ -1061,20 +1307,110 @@ fn additive_quality_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
     apply_params_button(app, ui);
 }
 
-fn additive_strength_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
-    ui.label(app.tr("ui.cam_ribbon_strength_hint"));
+fn additive_walls_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
+    ui.label(app.tr("ui.cam_ribbon_walls_hint"));
     sync_selected_op_edits(app);
-    egui::Grid::new("cam_add_strength").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
+    egui::Grid::new("cam_add_walls").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
+        ui.label(app.tr("ui.cam_param_wall_line_count"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_wall_line_count).range(0..=20));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_wall_thickness"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_wall_thickness).speed(0.1).suffix(" mm"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_bead_width"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_bead_width).speed(0.1).suffix(" mm"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_z_seam"));
+        egui::ComboBox::from_id_salt("cam_z_seam")
+            .selected_text(app.manufacture_workspace.edit_z_seam.clone())
+            .show_ui(ui, |ui| {
+                for s in ["shortest", "random", "sharpest_corner", "user_specified"] {
+                    if ui.selectable_label(app.manufacture_workspace.edit_z_seam == s, s).clicked() {
+                        app.manufacture_workspace.edit_z_seam = s.into();
+                    }
+                }
+            });
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_horizontal_expansion"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_horizontal_expansion).speed(0.05).suffix(" mm"));
+        ui.end_row();
+    });
+    { let label = app.tr("ui.cam_param_outer_before_inner").to_string(); ui.checkbox(&mut app.manufacture_workspace.edit_outer_before_inner, label); }
+    apply_params_button(app, ui);
+}
+
+fn additive_top_bottom_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
+    ui.label(app.tr("ui.cam_ribbon_top_bottom_hint"));
+    sync_selected_op_edits(app);
+    egui::Grid::new("cam_add_top_bottom").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
+        ui.label(app.tr("ui.cam_param_top_layers"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_top_layers).range(0..=100));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_bottom_layers"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_bottom_layers).range(0..=100));
+        ui.end_row();
+    });
+    { let label = app.tr("ui.cam_param_ironing").to_string(); ui.checkbox(&mut app.manufacture_workspace.edit_ironing, label); }
+    apply_params_button(app, ui);
+}
+
+fn additive_infill_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
+    ui.label(app.tr("ui.cam_ribbon_infill_hint"));
+    sync_selected_op_edits(app);
+    egui::Grid::new("cam_add_infill").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
+        ui.label(app.tr("ui.cam_param_infill_density"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_infill_density).speed(0.01).range(0.0..=1.0).suffix(" ×"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_pattern"));
+        egui::ComboBox::from_id_salt("cam_infill_pattern")
+            .selected_text(app.manufacture_workspace.edit_pattern.clone())
+            .show_ui(ui, |ui| {
+                for p in ["zigzag", "weave", "contour"] {
+                    if ui.selectable_label(app.manufacture_workspace.edit_pattern == p, p).clicked() {
+                        app.manufacture_workspace.edit_pattern = p.into();
+                    }
+                }
+            });
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_infill_overlap"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_infill_overlap).speed(0.05).suffix(" mm"));
+        ui.end_row();
         ui.label(app.tr("ui.cam_param_stepover"));
         ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_stepover).speed(0.01).range(0.05..=1.0));
         ui.end_row();
         ui.label(app.tr("ui.cam_param_allowance"));
         ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_allowance).speed(0.05).suffix(" mm"));
         ui.end_row();
-        ui.label(app.tr("ui.cam_param_tool_diameter"));
-        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_tool_diameter).speed(0.1).suffix(" mm"));
+    });
+    { let label = app.tr("ui.cam_param_infill_before_walls").to_string(); ui.checkbox(&mut app.manufacture_workspace.edit_infill_before_walls, label); }
+    apply_params_button(app, ui);
+}
+
+fn additive_material_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
+    ui.label(app.tr("ui.cam_ribbon_waam_material_hint"));
+    process_picker(app, ui, Some("waam_deposit"));
+    sync_selected_op_edits(app);
+    egui::Grid::new("cam_add_material").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
+        ui.label(app.tr("ui.cam_param_wfs"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_wfs).speed(50.0).suffix(" mm/min"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_voltage"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_voltage).speed(0.5).suffix(" V"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_print_temperature"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_print_temperature).speed(1.0).suffix(" °C"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_bed_temperature"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_bed_temperature).speed(1.0).suffix(" °C"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_retraction_distance"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_retraction_distance).speed(0.1).suffix(" mm"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_retraction_speed"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_retraction_speed).speed(10.0).suffix(" mm/min"));
         ui.end_row();
     });
+    { let label = app.tr("ui.cam_param_retraction_enable").to_string(); ui.checkbox(&mut app.manufacture_workspace.edit_retraction_enable, label); }
     apply_params_button(app, ui);
 }
 
@@ -1085,8 +1421,54 @@ fn additive_speed_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
         ui.label(app.tr("ui.cam_param_feed"));
         ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_feed).speed(10.0).suffix(" mm/min"));
         ui.end_row();
+        ui.label(app.tr("ui.cam_param_wall_feed"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_wall_feed).speed(10.0).suffix(" mm/min"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_infill_feed"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_infill_feed).speed(10.0).suffix(" mm/min"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_travel_feed"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_travel_feed).speed(10.0).suffix(" mm/min"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_initial_layer_feed"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_initial_layer_feed).speed(10.0).suffix(" mm/min"));
+        ui.end_row();
         ui.label(app.tr("ui.cam_param_spindle"));
         ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_spindle).speed(100.0).suffix(" rpm"));
+        ui.end_row();
+    });
+    apply_params_button(app, ui);
+}
+
+fn additive_travel_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
+    ui.label(app.tr("ui.cam_ribbon_travel_hint"));
+    sync_selected_op_edits(app);
+    egui::Grid::new("cam_add_travel").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
+        ui.label(app.tr("ui.cam_param_z_hop"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_z_hop).speed(0.1).suffix(" mm"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_clear_z"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_clear_z).speed(0.5).suffix(" mm"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_travel_feed"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_travel_feed).speed(10.0).suffix(" mm/min"));
+        ui.end_row();
+    });
+    { let label = app.tr("ui.cam_param_combing").to_string(); ui.checkbox(&mut app.manufacture_workspace.edit_combing, label); }
+    { let label = app.tr("ui.cam_param_avoid_printed").to_string(); ui.checkbox(&mut app.manufacture_workspace.edit_avoid_printed, label); }
+    apply_params_button(app, ui);
+}
+
+fn additive_cooling_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
+    ui.label(app.tr("ui.cam_ribbon_cooling_hint"));
+    sync_selected_op_edits(app);
+    { let label = app.tr("ui.cam_param_cooling_enable").to_string(); ui.checkbox(&mut app.manufacture_workspace.edit_cooling_enable, label); }
+    egui::Grid::new("cam_add_cooling").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
+        ui.label(app.tr("ui.cam_param_interpass_wait"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_interpass_wait_s).speed(0.5).suffix(" s"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_fan_speed"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_fan_speed).speed(1.0).range(0.0..=100.0).suffix(" %"));
         ui.end_row();
     });
     apply_params_button(app, ui);
@@ -1104,7 +1486,25 @@ fn additive_support_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
         }
     });
     sync_selected_op_edits(app);
+    { let label = app.tr("ui.cam_param_support_enable").to_string(); ui.checkbox(&mut app.manufacture_workspace.edit_support_enable, label); }
     egui::Grid::new("cam_add_support").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
+        ui.label(app.tr("ui.cam_param_support_angle"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_support_angle).speed(1.0).range(0.0..=90.0).suffix(" °"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_support_density"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_support_density).speed(0.01).range(0.0..=1.0));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_support_pattern"));
+        egui::ComboBox::from_id_salt("cam_support_pattern")
+            .selected_text(app.manufacture_workspace.edit_support_pattern.clone())
+            .show_ui(ui, |ui| {
+                for p in ["lines", "grid", "triangles", "concentric", "zigzag"] {
+                    if ui.selectable_label(app.manufacture_workspace.edit_support_pattern == p, p).clicked() {
+                        app.manufacture_workspace.edit_support_pattern = p.into();
+                    }
+                }
+            });
+        ui.end_row();
         ui.label(app.tr("ui.cam_param_clear_z"));
         ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_clear_z).speed(0.5).suffix(" mm"));
         ui.end_row();
@@ -1112,7 +1512,63 @@ fn additive_support_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
     apply_params_button(app, ui);
 }
 
-fn additive_other_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
+fn additive_adhesion_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
+    ui.label(app.tr("ui.cam_ribbon_adhesion_hint"));
+    sync_selected_op_edits(app);
+    egui::Grid::new("cam_add_adhesion").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
+        ui.label(app.tr("ui.cam_param_adhesion_type"));
+        egui::ComboBox::from_id_salt("cam_adhesion_type")
+            .selected_text(app.manufacture_workspace.edit_adhesion_type.clone())
+            .show_ui(ui, |ui| {
+                for t in ["none", "skirt", "brim", "raft"] {
+                    if ui.selectable_label(app.manufacture_workspace.edit_adhesion_type == t, t).clicked() {
+                        app.manufacture_workspace.edit_adhesion_type = t.into();
+                    }
+                }
+            });
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_brim_width"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_brim_width).speed(0.5).suffix(" mm"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_skirt_distance"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_skirt_distance).speed(0.5).suffix(" mm"));
+        ui.end_row();
+    });
+    apply_params_button(app, ui);
+}
+
+fn additive_dual_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
+    ui.label(app.tr("ui.cam_ribbon_dual_hint"));
+    sync_selected_op_edits(app);
+    { let label = app.tr("ui.cam_param_dual_extrusion").to_string(); ui.checkbox(&mut app.manufacture_workspace.edit_dual_extrusion, label); }
+    egui::Grid::new("cam_add_dual").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
+        ui.label(app.tr("ui.cam_param_extruder_count"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_extruder_count).range(1..=4));
+        ui.end_row();
+    });
+    apply_params_button(app, ui);
+}
+
+fn additive_mesh_fixes_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
+    ui.label(app.tr("ui.cam_ribbon_mesh_fixes_hint"));
+    sync_selected_op_edits(app);
+    { let label = app.tr("ui.cam_param_remove_all_holes").to_string(); ui.checkbox(&mut app.manufacture_workspace.edit_remove_all_holes, label); }
+    { let label = app.tr("ui.cam_param_union_overlapping").to_string(); ui.checkbox(&mut app.manufacture_workspace.edit_union_overlapping, label); }
+    egui::Grid::new("cam_add_mesh_fixes").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
+        ui.label(app.tr("ui.cam_param_max_resolution"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_max_resolution).speed(0.05).suffix(" mm"));
+        ui.end_row();
+    });
+    apply_params_button(app, ui);
+}
+
+fn additive_special_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
+    ui.label(app.tr("ui.cam_ribbon_special_hint"));
+    sync_selected_op_edits(app);
+    { let label = app.tr("ui.cam_param_spiralize").to_string(); ui.checkbox(&mut app.manufacture_workspace.edit_spiralize, label); }
+    { let label = app.tr("ui.cam_param_draft_shield").to_string(); ui.checkbox(&mut app.manufacture_workspace.edit_draft_shield, label); }
+    apply_params_button(app, ui);
+    ui.add_space(10.0);
     pipeline_strip(app, ui);
     ui.label(egui::RichText::new(app.tr("ui.cam_ops_waam")).strong());
     let gen_sel = app.tr("ui.cam_gen_selected").to_string();
@@ -1138,13 +1594,140 @@ fn additive_other_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
     output_actions(app, ui);
 }
 
+fn additive_experimental_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
+    ui.label(app.tr("ui.cam_ribbon_experimental_hint"));
+    sync_selected_op_edits(app);
+    { let label = app.tr("ui.cam_param_fuzzy_skin").to_string(); ui.checkbox(&mut app.manufacture_workspace.edit_fuzzy_skin, label); }
+    { let label = app.tr("ui.cam_param_ironing").to_string(); ui.checkbox(&mut app.manufacture_workspace.edit_ironing, label); }
+    apply_params_button(app, ui);
+}
+
 fn mill_tool_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
+    ui.label(app.tr("ui.cam_ribbon_mill_tool_hint"));
     ui.label(egui::RichText::new(app.tr("ui.cam_ops_mill")).strong());
     ops_list_and_params(app, ui, false);
     sync_selected_op_edits(app);
     egui::Grid::new("cam_mill_tool").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
+        ui.label(app.tr("ui.cam_param_tool_id"));
+        ui.text_edit_singleline(&mut app.manufacture_workspace.edit_tool_id);
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_tool_number"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_tool_number).range(0..=99));
+        ui.end_row();
         ui.label(app.tr("ui.cam_param_tool_diameter"));
         ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_tool_diameter).speed(0.1).suffix(" mm"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_tool_length"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_tool_length).speed(0.5).suffix(" mm"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_tool_flute_length"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_tool_flute_length).speed(0.5).suffix(" mm"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_spindle"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_spindle).speed(100.0).suffix(" rpm"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_spindle_dir"));
+        egui::ComboBox::from_id_salt("cam_spindle_dir")
+            .selected_text(app.manufacture_workspace.edit_spindle_dir.clone())
+            .show_ui(ui, |ui| {
+                for d in ["cw", "ccw"] {
+                    if ui.selectable_label(app.manufacture_workspace.edit_spindle_dir == d, d).clicked() {
+                        app.manufacture_workspace.edit_spindle_dir = d.into();
+                    }
+                }
+            });
+        ui.end_row();
+    });
+    apply_params_button(app, ui);
+}
+
+fn mill_operations_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
+    ui.label(app.tr("ui.cam_ribbon_mill_ops_hint"));
+    process_picker(app, ui, Some("mill_rough"));
+    ops_list_and_params(app, ui, false);
+    sync_selected_op_edits(app);
+    egui::Grid::new("cam_mill_ops").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
+        ui.label(app.tr("ui.cam_param_mill_strategy"));
+        egui::ComboBox::from_id_salt("cam_mill_strategy")
+            .selected_text(app.manufacture_workspace.edit_mill_strategy.clone())
+            .show_ui(ui, |ui| {
+                for s in [
+                    "pocket",
+                    "profile",
+                    "face",
+                    "rest",
+                    "drilling",
+                    "helix",
+                    "adaptive",
+                    "engrave",
+                    "pocket_3d",
+                    "surface_3d",
+                ] {
+                    if ui.selectable_label(app.manufacture_workspace.edit_mill_strategy == s, s).clicked() {
+                        app.manufacture_workspace.edit_mill_strategy = s.into();
+                    }
+                }
+            });
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_stepover"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_stepover).speed(0.01).range(0.05..=1.0));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_finishing_passes"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_finishing_passes).range(0..=20));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_peck_depth"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_peck_depth).speed(0.1).suffix(" mm"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_helix_angle"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_helix_angle).speed(0.5).range(0.0..=90.0).suffix(" °"));
+        ui.end_row();
+    });
+    {
+        let label = app.tr("ui.cam_param_climb_mill").to_string();
+        ui.checkbox(&mut app.manufacture_workspace.edit_climb_mill, label);
+    }
+    {
+        let label = app.tr("ui.cam_param_stock_mode").to_string();
+        ui.checkbox(&mut app.manufacture_workspace.edit_stock_mode, label);
+    }
+    apply_params_button(app, ui);
+}
+
+fn mill_heights_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
+    ui.label(app.tr("ui.cam_ribbon_mill_heights_hint"));
+    sync_selected_op_edits(app);
+    egui::Grid::new("cam_mill_heights").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
+        ui.label(app.tr("ui.cam_param_clear_z"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_clear_z).speed(0.5).suffix(" mm"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_safe_z"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_safe_z).speed(0.5).suffix(" mm"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_stepdown"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_stepdown).speed(0.1).suffix(" mm"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_allowance"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_allowance).speed(0.05).suffix(" mm"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_z_hop"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_z_hop).speed(0.1).suffix(" mm"));
+        ui.end_row();
+    });
+    apply_params_button(app, ui);
+}
+
+fn mill_feeds_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
+    ui.label(app.tr("ui.cam_ribbon_mill_feeds_hint"));
+    sync_selected_op_edits(app);
+    egui::Grid::new("cam_mill_feeds").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
+        ui.label(app.tr("ui.cam_param_feed"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_feed).speed(10.0).suffix(" mm/min"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_plunge_feed"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_plunge_feed).speed(10.0).suffix(" mm/min"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_travel_feed"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_travel_feed).speed(10.0).suffix(" mm/min"));
         ui.end_row();
         ui.label(app.tr("ui.cam_param_spindle"));
         ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_spindle).speed(100.0).suffix(" rpm"));
@@ -1153,21 +1736,69 @@ fn mill_tool_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
     apply_params_button(app, ui);
 }
 
-fn mill_process_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
-    ui.label(app.tr("ui.cam_ribbon_process_hint"));
-    process_picker(app, ui, Some("mill_rough"));
-    ops_list_and_params(app, ui, false);
+fn mill_dressup_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
+    ui.label(app.tr("ui.cam_ribbon_mill_dressup_hint"));
+    sync_selected_op_edits(app);
+    egui::Grid::new("cam_mill_dressup").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
+        ui.label(app.tr("ui.cam_param_lead_in"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_lead_in).speed(0.1).suffix(" mm"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_lead_out"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_lead_out).speed(0.1).suffix(" mm"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_ramp_angle"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_ramp_angle).speed(0.5).range(0.0..=90.0).suffix(" °"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_tag_height"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_tag_height).speed(0.1).suffix(" mm"));
+        ui.end_row();
+        ui.label(app.tr("ui.cam_param_tag_width"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_tag_width).speed(0.1).suffix(" mm"));
+        ui.end_row();
+    });
+    {
+        let label = app.tr("ui.cam_param_holding_tags").to_string();
+        ui.checkbox(&mut app.manufacture_workspace.edit_holding_tags, label);
+    }
+    {
+        let label = app.tr("ui.cam_param_dogbone").to_string();
+        ui.checkbox(&mut app.manufacture_workspace.edit_dogbone, label);
+    }
+    apply_params_button(app, ui);
 }
 
-fn mill_precision_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
-    ui.label(app.tr("ui.cam_ribbon_precision_hint"));
+fn mill_coolant_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
+    ui.label(app.tr("ui.cam_ribbon_mill_coolant_hint"));
     sync_selected_op_edits(app);
-    egui::Grid::new("cam_mill_precision").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
+    {
+        let label = app.tr("ui.cam_param_coolant_enable").to_string();
+        ui.checkbox(&mut app.manufacture_workspace.edit_coolant_enable, label);
+    }
+    egui::Grid::new("cam_mill_coolant").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
+        ui.label(app.tr("ui.cam_param_coolant_mode"));
+        egui::ComboBox::from_id_salt("cam_coolant_mode")
+            .selected_text(app.manufacture_workspace.edit_coolant_mode.clone())
+            .show_ui(ui, |ui| {
+                for m in ["none", "mist", "flood", "air", "through"] {
+                    if ui.selectable_label(app.manufacture_workspace.edit_coolant_mode == m, m).clicked() {
+                        app.manufacture_workspace.edit_coolant_mode = m.into();
+                    }
+                }
+            });
+        ui.end_row();
+    });
+    apply_params_button(app, ui);
+}
+
+fn mill_3d_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
+    ui.label(app.tr("ui.cam_ribbon_mill_3d_hint"));
+    sync_selected_op_edits(app);
+    egui::Grid::new("cam_mill_3d").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
         ui.label(app.tr("ui.cam_param_mill_strategy"));
-        egui::ComboBox::from_id_salt("cam_mill_strategy")
+        egui::ComboBox::from_id_salt("cam_mill_3d_strategy")
             .selected_text(app.manufacture_workspace.edit_mill_strategy.clone())
             .show_ui(ui, |ui| {
-                for s in ["pocket", "profile", "face", "rest"] {
+                for s in ["pocket_3d", "surface_3d", "adaptive", "pocket"] {
                     if ui.selectable_label(app.manufacture_workspace.edit_mill_strategy == s, s).clicked() {
                         app.manufacture_workspace.edit_mill_strategy = s.into();
                     }
@@ -1180,17 +1811,36 @@ fn mill_precision_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
         ui.label(app.tr("ui.cam_param_stepdown"));
         ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_stepdown).speed(0.1).suffix(" mm"));
         ui.end_row();
-        ui.label(app.tr("ui.cam_param_allowance"));
-        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_allowance).speed(0.05).suffix(" mm"));
-        ui.end_row();
-        ui.label(app.tr("ui.cam_param_clear_z"));
-        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_clear_z).speed(0.5).suffix(" mm"));
+        ui.label(app.tr("ui.cam_param_max_resolution"));
+        ui.add(egui::DragValue::new(&mut app.manufacture_workspace.edit_max_resolution).speed(0.05).suffix(" mm"));
         ui.end_row();
     });
     apply_params_button(app, ui);
 }
 
+fn mill_post_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
+    ui.label(app.tr("ui.cam_ribbon_mill_post_hint"));
+    sync_selected_op_edits(app);
+    egui::Grid::new("cam_mill_post").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
+        ui.label(app.tr("ui.cam_param_post_processor"));
+        egui::ComboBox::from_id_salt("cam_post_processor")
+            .selected_text(app.manufacture_workspace.edit_post_processor.clone())
+            .show_ui(ui, |ui| {
+                for p in ["linuxcnc", "grbl", "mach3", "fanuc", "haas"] {
+                    if ui.selectable_label(app.manufacture_workspace.edit_post_processor == p, p).clicked() {
+                        app.manufacture_workspace.edit_post_processor = p.into();
+                    }
+                }
+            });
+        ui.end_row();
+    });
+    ui.add_space(6.0);
+    output_actions(app, ui);
+    apply_params_button(app, ui);
+}
+
 fn mill_other_panel(app: &mut SolveApp, ui: &mut egui::Ui) {
+    ui.label(app.tr("ui.cam_ribbon_mill_special_hint"));
     pipeline_strip(app, ui);
     ui.label(egui::RichText::new(app.tr("ui.cam_ops_mill")).strong());
     let gen_sel = app.tr("ui.cam_gen_selected").to_string();
@@ -1229,11 +1879,21 @@ fn setup_quick_actions(app: &mut SolveApp, ui: &mut egui::Ui) {
             if app.session.cam.setup.is_none() {
                 let _ = app.run("cam.setup.create", json!({"template": false, "from_mesh": true}));
             }
-            let layers = app.manufacture_workspace.schedule_layers;
-            let _ = app.run("cam.template.hybrid", json!({"layers": layers}));
+            // Fill each WAAM band to stock height (no tiny process max_layers=5).
+            let _ = app.run("cam.template.hybrid", json!({}));
             sync_prepare_from_setup(app);
             select_first_op_for_stage(app);
+            // Immediately generate the full alternating toolpath set.
+            generate_for_stage(app);
             app.set_status(app.tr("ui.cam_hybrid_ready"), false);
+        }
+    });
+    ui.horizontal(|ui| {
+        if ui.button(app.tr("ui.cam_auto_orient")).clicked() {
+            auto_orient_on_plate(app);
+        }
+        if ui.button(app.tr("ui.cam_frame_plate")).clicked() {
+            crate::cam_workspace::frame_plate(app);
         }
     });
     ui.horizontal(|ui| {
@@ -1294,6 +1954,71 @@ fn sync_selected_op_edits(app: &mut SolveApp) {
         st.edit_clear_z = p.clear_z;
         st.edit_pattern = p.pattern.as_str().into();
         st.edit_mill_strategy = p.mill_strategy.as_str().into();
+        st.edit_wall_line_count = p.wall_line_count;
+        st.edit_wall_thickness = p.wall_thickness;
+        st.edit_z_seam = if p.z_seam.is_empty() { "shortest".into() } else { p.z_seam.clone() };
+        st.edit_outer_before_inner = p.outer_before_inner;
+        st.edit_horizontal_expansion = p.horizontal_expansion;
+        st.edit_top_layers = p.top_layers;
+        st.edit_bottom_layers = p.bottom_layers;
+        st.edit_ironing = p.ironing;
+        st.edit_infill_density = p.infill_density;
+        st.edit_infill_overlap = p.infill_overlap;
+        st.edit_infill_before_walls = p.infill_before_walls;
+        st.edit_wfs = p.wfs;
+        st.edit_voltage = p.voltage;
+        st.edit_print_temperature = p.print_temperature;
+        st.edit_bed_temperature = p.bed_temperature;
+        st.edit_retraction_enable = p.retraction_enable;
+        st.edit_retraction_distance = p.retraction_distance;
+        st.edit_retraction_speed = p.retraction_speed;
+        st.edit_wall_feed = p.wall_feed;
+        st.edit_infill_feed = p.infill_feed;
+        st.edit_travel_feed = p.travel_feed;
+        st.edit_initial_layer_feed = p.initial_layer_feed;
+        st.edit_combing = p.combing;
+        st.edit_z_hop = p.z_hop;
+        st.edit_avoid_printed = p.avoid_printed;
+        st.edit_cooling_enable = p.cooling_enable;
+        st.edit_interpass_wait_s = p.interpass_wait_s;
+        st.edit_fan_speed = p.fan_speed;
+        st.edit_support_enable = p.support_enable;
+        st.edit_support_angle = p.support_angle;
+        st.edit_support_density = p.support_density;
+        st.edit_support_pattern = if p.support_pattern.is_empty() { "lines".into() } else { p.support_pattern.clone() };
+        st.edit_adhesion_type = if p.adhesion_type.is_empty() { "none".into() } else { p.adhesion_type.clone() };
+        st.edit_brim_width = p.brim_width;
+        st.edit_skirt_distance = p.skirt_distance;
+        st.edit_dual_extrusion = p.dual_extrusion;
+        st.edit_extruder_count = p.extruder_count.max(1);
+        st.edit_remove_all_holes = p.remove_all_holes;
+        st.edit_union_overlapping = p.union_overlapping;
+        st.edit_max_resolution = p.max_resolution;
+        st.edit_spiralize = p.spiralize;
+        st.edit_fuzzy_skin = p.fuzzy_skin;
+        st.edit_draft_shield = p.draft_shield;
+        st.edit_plunge_feed = p.plunge_feed;
+        st.edit_safe_z = p.safe_z;
+        st.edit_climb_mill = p.climb_mill;
+        st.edit_coolant_enable = p.coolant_enable;
+        st.edit_coolant_mode = if p.coolant_mode.is_empty() { "none".into() } else { p.coolant_mode.clone() };
+        st.edit_lead_in = p.lead_in;
+        st.edit_lead_out = p.lead_out;
+        st.edit_ramp_angle = p.ramp_angle;
+        st.edit_holding_tags = p.holding_tags;
+        st.edit_tag_height = p.tag_height;
+        st.edit_tag_width = p.tag_width;
+        st.edit_dogbone = p.dogbone;
+        st.edit_finishing_passes = p.finishing_passes;
+        st.edit_peck_depth = p.peck_depth;
+        st.edit_helix_angle = p.helix_angle;
+        st.edit_post_processor = if p.post_processor.is_empty() { "linuxcnc".into() } else { p.post_processor.clone() };
+        st.edit_tool_length = p.tool_length;
+        st.edit_tool_flute_length = p.tool_flute_length;
+        st.edit_spindle_dir = if p.spindle_dir.is_empty() { "cw".into() } else { p.spindle_dir.clone() };
+        st.edit_tool_id = p.tool_id.clone();
+        st.edit_tool_number = p.tool_number;
+        st.edit_stock_mode = p.stock_mode;
         if !p.process_id.is_empty() {
             st.process_choice = p.process_id.clone();
         }
@@ -1307,32 +2032,101 @@ fn apply_params_button(app: &mut SolveApp, ui: &mut egui::Ui) {
             app.set_status(app.tr("ui.cam_select_op_first"), true);
             return;
         };
-        let st = &app.manufacture_workspace;
-        match app.run(
-            "cam.op.params",
-            json!({
-                "id": sel,
-                "params": {
-                    "feed": st.edit_feed,
-                    "layer_height": st.edit_layer_height,
-                    "max_layers": st.edit_max_layers,
-                    "bead_width": st.edit_bead_width,
-                    "tool_diameter": st.edit_tool_diameter,
-                    "stepover": st.edit_stepover,
-                    "stepdown": st.edit_stepdown,
-                    "allowance": st.edit_allowance,
-                    "spindle": st.edit_spindle,
-                    "clear_z": st.edit_clear_z,
-                    "pattern": st.edit_pattern,
-                    "mill_strategy": st.edit_mill_strategy,
-                    "process_id": st.process_choice,
-                }
-            }),
-        ) {
-            Ok(_) => app.set_status(app.tr("ui.cam_params_applied"), false),
+        let params = waam_edit_params_value(&app.manufacture_workspace);
+        match app.run("cam.op.params", json!({"id": sel, "params": params})) {
+            Ok(_) => {
+                app.manufacture_workspace.synced_op = None;
+                app.set_status(app.tr("ui.cam_params_applied"), false);
+            }
             Err(e) => app.set_status(e, true),
         }
     }
+}
+
+fn waam_edit_params_value(st: &State) -> Value {
+    let mut m = serde_json::Map::new();
+    let mut put = |k: &str, v: Value| {
+        m.insert(k.into(), v);
+    };
+    put("feed", json!(st.edit_feed));
+    put("layer_height", json!(st.edit_layer_height));
+    put("max_layers", json!(st.edit_max_layers));
+    put("bead_width", json!(st.edit_bead_width));
+    put("tool_diameter", json!(st.edit_tool_diameter));
+    put("stepover", json!(st.edit_stepover));
+    put("stepdown", json!(st.edit_stepdown));
+    put("allowance", json!(st.edit_allowance));
+    put("spindle", json!(st.edit_spindle));
+    put("clear_z", json!(st.edit_clear_z));
+    put("pattern", json!(st.edit_pattern));
+    put("mill_strategy", json!(st.edit_mill_strategy));
+    put("process_id", json!(st.process_choice));
+    put("wall_line_count", json!(st.edit_wall_line_count));
+    put("wall_thickness", json!(st.edit_wall_thickness));
+    put("z_seam", json!(st.edit_z_seam));
+    put("outer_before_inner", json!(st.edit_outer_before_inner));
+    put("horizontal_expansion", json!(st.edit_horizontal_expansion));
+    put("top_layers", json!(st.edit_top_layers));
+    put("bottom_layers", json!(st.edit_bottom_layers));
+    put("ironing", json!(st.edit_ironing));
+    put("infill_density", json!(st.edit_infill_density));
+    put("infill_overlap", json!(st.edit_infill_overlap));
+    put("infill_before_walls", json!(st.edit_infill_before_walls));
+    put("wfs", json!(st.edit_wfs));
+    put("voltage", json!(st.edit_voltage));
+    put("print_temperature", json!(st.edit_print_temperature));
+    put("bed_temperature", json!(st.edit_bed_temperature));
+    put("retraction_enable", json!(st.edit_retraction_enable));
+    put("retraction_distance", json!(st.edit_retraction_distance));
+    put("retraction_speed", json!(st.edit_retraction_speed));
+    put("wall_feed", json!(st.edit_wall_feed));
+    put("infill_feed", json!(st.edit_infill_feed));
+    put("travel_feed", json!(st.edit_travel_feed));
+    put("initial_layer_feed", json!(st.edit_initial_layer_feed));
+    put("combing", json!(st.edit_combing));
+    put("z_hop", json!(st.edit_z_hop));
+    put("avoid_printed", json!(st.edit_avoid_printed));
+    put("cooling_enable", json!(st.edit_cooling_enable));
+    put("interpass_wait_s", json!(st.edit_interpass_wait_s));
+    put("fan_speed", json!(st.edit_fan_speed));
+    put("support_enable", json!(st.edit_support_enable));
+    put("support_angle", json!(st.edit_support_angle));
+    put("support_density", json!(st.edit_support_density));
+    put("support_pattern", json!(st.edit_support_pattern));
+    put("adhesion_type", json!(st.edit_adhesion_type));
+    put("brim_width", json!(st.edit_brim_width));
+    put("skirt_distance", json!(st.edit_skirt_distance));
+    put("dual_extrusion", json!(st.edit_dual_extrusion));
+    put("extruder_count", json!(st.edit_extruder_count));
+    put("remove_all_holes", json!(st.edit_remove_all_holes));
+    put("union_overlapping", json!(st.edit_union_overlapping));
+    put("max_resolution", json!(st.edit_max_resolution));
+    put("spiralize", json!(st.edit_spiralize));
+    put("fuzzy_skin", json!(st.edit_fuzzy_skin));
+    put("draft_shield", json!(st.edit_draft_shield));
+    put("plunge_feed", json!(st.edit_plunge_feed));
+    put("safe_z", json!(st.edit_safe_z));
+    put("climb_mill", json!(st.edit_climb_mill));
+    put("coolant_enable", json!(st.edit_coolant_enable));
+    put("coolant_mode", json!(st.edit_coolant_mode));
+    put("lead_in", json!(st.edit_lead_in));
+    put("lead_out", json!(st.edit_lead_out));
+    put("ramp_angle", json!(st.edit_ramp_angle));
+    put("holding_tags", json!(st.edit_holding_tags));
+    put("tag_height", json!(st.edit_tag_height));
+    put("tag_width", json!(st.edit_tag_width));
+    put("dogbone", json!(st.edit_dogbone));
+    put("finishing_passes", json!(st.edit_finishing_passes));
+    put("peck_depth", json!(st.edit_peck_depth));
+    put("helix_angle", json!(st.edit_helix_angle));
+    put("post_processor", json!(st.edit_post_processor));
+    put("tool_length", json!(st.edit_tool_length));
+    put("tool_flute_length", json!(st.edit_tool_flute_length));
+    put("spindle_dir", json!(st.edit_spindle_dir));
+    put("tool_id", json!(st.edit_tool_id));
+    put("tool_number", json!(st.edit_tool_number));
+    put("stock_mode", json!(st.edit_stock_mode));
+    Value::Object(m)
 }
 
 fn process_picker(app: &mut SolveApp, ui: &mut egui::Ui, kind_hint: Option<&str>) {

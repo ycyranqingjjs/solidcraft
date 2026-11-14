@@ -139,6 +139,18 @@ pub enum MillStrategy {
     Profile,
     Face,
     Rest,
+    /// FreeCAD Path Drilling.
+    Drilling,
+    /// FreeCAD Path Helix.
+    Helix,
+    /// FreeCAD Path Adaptive clearing.
+    Adaptive,
+    /// FreeCAD Path Engrave / Vcarve / Deburr (2.5D edge follow).
+    Engrave,
+    /// FreeCAD Path 3D Pocket.
+    Pocket3d,
+    /// FreeCAD Path 3D Surface / Waterline (experimental).
+    Surface3d,
 }
 
 impl MillStrategy {
@@ -148,6 +160,12 @@ impl MillStrategy {
             "profile" | "contour" => Some(MillStrategy::Profile),
             "face" | "facing" => Some(MillStrategy::Face),
             "rest" => Some(MillStrategy::Rest),
+            "drilling" | "drill" | "bore" => Some(MillStrategy::Drilling),
+            "helix" => Some(MillStrategy::Helix),
+            "adaptive" => Some(MillStrategy::Adaptive),
+            "engrave" | "vcarve" | "deburr" | "slot" => Some(MillStrategy::Engrave),
+            "pocket_3d" | "pocket3d" | "3d_pocket" => Some(MillStrategy::Pocket3d),
+            "surface" | "surface_3d" | "surface3d" | "waterline" => Some(MillStrategy::Surface3d),
             _ => None,
         }
     }
@@ -158,6 +176,22 @@ impl MillStrategy {
             MillStrategy::Profile => "profile",
             MillStrategy::Face => "face",
             MillStrategy::Rest => "rest",
+            MillStrategy::Drilling => "drilling",
+            MillStrategy::Helix => "helix",
+            MillStrategy::Adaptive => "adaptive",
+            MillStrategy::Engrave => "engrave",
+            MillStrategy::Pocket3d => "pocket_3d",
+            MillStrategy::Surface3d => "surface_3d",
+        }
+    }
+
+    /// Map FreeCAD-style ops onto the current 2.5D generators until dedicated planners land.
+    pub fn effective_2d(self) -> Self {
+        match self {
+            MillStrategy::Drilling | MillStrategy::Helix => MillStrategy::Profile,
+            MillStrategy::Adaptive | MillStrategy::Pocket3d => MillStrategy::Pocket,
+            MillStrategy::Engrave | MillStrategy::Surface3d => MillStrategy::Profile,
+            other => other,
         }
     }
 }
@@ -205,6 +239,167 @@ pub struct OpParams {
     /// When true, mill uses prior as-built REST semantics.
     #[serde(default)]
     pub stock_mode: bool,
+
+    // —— Cura-like WAAM / FDM settings (persisted; planner uses when applicable) ——
+    /// Outer + hole wall line count (Cura Walls).
+    #[serde(default = "default_wall_line_count")]
+    pub wall_line_count: u32,
+    #[serde(default)]
+    pub wall_thickness: f64,
+    #[serde(default)]
+    pub z_seam: String,
+    #[serde(default)]
+    pub outer_before_inner: bool,
+    #[serde(default)]
+    pub horizontal_expansion: f64,
+    #[serde(default = "default_top_layers")]
+    pub top_layers: u32,
+    #[serde(default = "default_bottom_layers")]
+    pub bottom_layers: u32,
+    #[serde(default)]
+    pub ironing: bool,
+    /// 0..=1 solid fraction for infill (maps to hatch step).
+    #[serde(default = "default_infill_density")]
+    pub infill_density: f64,
+    #[serde(default)]
+    pub infill_overlap: f64,
+    #[serde(default)]
+    pub infill_before_walls: bool,
+    #[serde(default)]
+    pub print_temperature: f64,
+    #[serde(default)]
+    pub bed_temperature: f64,
+    #[serde(default = "default_true")]
+    pub retraction_enable: bool,
+    #[serde(default)]
+    pub retraction_distance: f64,
+    #[serde(default)]
+    pub retraction_speed: f64,
+    /// Feed overrides (mm/min); 0 = use `feed`.
+    #[serde(default)]
+    pub wall_feed: f64,
+    #[serde(default)]
+    pub infill_feed: f64,
+    #[serde(default)]
+    pub travel_feed: f64,
+    #[serde(default)]
+    pub initial_layer_feed: f64,
+    #[serde(default = "default_true")]
+    pub combing: bool,
+    #[serde(default)]
+    pub z_hop: f64,
+    #[serde(default = "default_true")]
+    pub avoid_printed: bool,
+    #[serde(default)]
+    pub cooling_enable: bool,
+    /// Inter-pass / inter-layer wait (s) — WAAM thermal control.
+    #[serde(default)]
+    pub interpass_wait_s: f64,
+    #[serde(default)]
+    pub fan_speed: f64,
+    #[serde(default)]
+    pub support_enable: bool,
+    #[serde(default = "default_support_angle")]
+    pub support_angle: f64,
+    #[serde(default = "default_support_density")]
+    pub support_density: f64,
+    #[serde(default)]
+    pub support_pattern: String,
+    /// none | skirt | brim | raft
+    #[serde(default)]
+    pub adhesion_type: String,
+    #[serde(default)]
+    pub brim_width: f64,
+    #[serde(default)]
+    pub skirt_distance: f64,
+    #[serde(default)]
+    pub dual_extrusion: bool,
+    #[serde(default = "default_extruder_count")]
+    pub extruder_count: u32,
+    #[serde(default)]
+    pub remove_all_holes: bool,
+    #[serde(default)]
+    pub union_overlapping: bool,
+    #[serde(default)]
+    pub max_resolution: f64,
+    #[serde(default)]
+    pub spiralize: bool,
+    #[serde(default)]
+    pub fuzzy_skin: bool,
+    #[serde(default)]
+    pub draft_shield: bool,
+
+    // —— FreeCAD Path–like mill settings ——
+    /// Vertical / plunge feed (mm/min); 0 = use `feed`.
+    #[serde(default)]
+    pub plunge_feed: f64,
+    /// Safe height above stock before rapid moves (mm); 0 = use `clear_z`.
+    #[serde(default)]
+    pub safe_z: f64,
+    /// Climb (true) vs conventional (false) milling.
+    #[serde(default = "default_true")]
+    pub climb_mill: bool,
+    #[serde(default)]
+    pub coolant_enable: bool,
+    /// mist | flood | air | through | none
+    #[serde(default)]
+    pub coolant_mode: String,
+    #[serde(default)]
+    pub lead_in: f64,
+    #[serde(default)]
+    pub lead_out: f64,
+    #[serde(default)]
+    pub ramp_angle: f64,
+    #[serde(default)]
+    pub holding_tags: bool,
+    #[serde(default)]
+    pub tag_height: f64,
+    #[serde(default)]
+    pub tag_width: f64,
+    #[serde(default)]
+    pub dogbone: bool,
+    #[serde(default)]
+    pub finishing_passes: u32,
+    /// Peck depth for drilling (mm); 0 = full depth.
+    #[serde(default)]
+    pub peck_depth: f64,
+    #[serde(default)]
+    pub helix_angle: f64,
+    /// LinuxCNC / FreeCAD post id (e.g. linuxcnc, grbl).
+    #[serde(default)]
+    pub post_processor: String,
+    #[serde(default)]
+    pub tool_length: f64,
+    #[serde(default)]
+    pub tool_flute_length: f64,
+    /// Spindle direction: cw | ccw
+    #[serde(default)]
+    pub spindle_dir: String,
+}
+
+fn default_wall_line_count() -> u32 {
+    2
+}
+fn default_top_layers() -> u32 {
+    4
+}
+fn default_bottom_layers() -> u32 {
+    3
+}
+fn default_infill_density() -> f64 {
+    0.2
+}
+fn default_true() -> bool {
+    true
+}
+fn default_support_angle() -> f64 {
+    45.0
+}
+fn default_support_density() -> f64 {
+    0.15
+}
+fn default_extruder_count() -> u32 {
+    1
 }
 
 impl Default for OpParams {
@@ -231,6 +426,66 @@ impl Default for OpParams {
             tool_number: 0,
             mill_strategy: MillStrategy::Pocket,
             stock_mode: false,
+            wall_line_count: default_wall_line_count(),
+            wall_thickness: 0.0,
+            z_seam: "shortest".into(),
+            outer_before_inner: false,
+            horizontal_expansion: 0.0,
+            top_layers: default_top_layers(),
+            bottom_layers: default_bottom_layers(),
+            ironing: false,
+            infill_density: default_infill_density(),
+            infill_overlap: 0.0,
+            infill_before_walls: false,
+            print_temperature: 0.0,
+            bed_temperature: 0.0,
+            retraction_enable: true,
+            retraction_distance: 1.0,
+            retraction_speed: 1200.0,
+            wall_feed: 0.0,
+            infill_feed: 0.0,
+            travel_feed: 0.0,
+            initial_layer_feed: 0.0,
+            combing: true,
+            z_hop: 2.0,
+            avoid_printed: true,
+            cooling_enable: false,
+            interpass_wait_s: 0.0,
+            fan_speed: 0.0,
+            support_enable: false,
+            support_angle: default_support_angle(),
+            support_density: default_support_density(),
+            support_pattern: "lines".into(),
+            adhesion_type: "none".into(),
+            brim_width: 8.0,
+            skirt_distance: 3.0,
+            dual_extrusion: false,
+            extruder_count: 1,
+            remove_all_holes: false,
+            union_overlapping: false,
+            max_resolution: 0.5,
+            spiralize: false,
+            fuzzy_skin: false,
+            draft_shield: false,
+            plunge_feed: 0.0,
+            safe_z: 0.0,
+            climb_mill: true,
+            coolant_enable: false,
+            coolant_mode: "none".into(),
+            lead_in: 0.0,
+            lead_out: 0.0,
+            ramp_angle: 0.0,
+            holding_tags: false,
+            tag_height: 1.0,
+            tag_width: 3.0,
+            dogbone: false,
+            finishing_passes: 0,
+            peck_depth: 0.0,
+            helix_angle: 5.0,
+            post_processor: "linuxcnc".into(),
+            tool_length: 50.0,
+            tool_flute_length: 20.0,
+            spindle_dir: "cw".into(),
         }
     }
 }
@@ -450,7 +705,6 @@ impl CamSession {
             match phase {
                 SchedulePhase::WaamBand { name, layers, z_min, z_max } => {
                     let mut p = deposit.clone();
-                    p.max_layers = Some(layers.max(1));
                     let (lo, hi) = if z_min.is_some() || z_max.is_some() {
                         (z_min.unwrap_or(z_lo), z_max.unwrap_or(z_hi))
                     } else if waam_idx == 0 {
@@ -460,6 +714,10 @@ impl CamSession {
                     };
                     p.region_z_min = Some(lo);
                     p.region_z_max = Some(hi);
+                    // Fill the Z band to the model/stock height (not a tiny process default of 5).
+                    let lh = p.layer_height.max(0.1);
+                    let need = (((hi - lo).abs() / lh).ceil() as u32).max(1);
+                    p.max_layers = Some(need.max(layers.max(1)));
                     let _ = self.add_op(OpKind::WaamDeposit, Some(name), p);
                     waam_idx = waam_idx.saturating_add(1);
                 }
@@ -470,7 +728,11 @@ impl CamSession {
                     if z_min.is_some() || z_max.is_some() {
                         p.region_z_min = z_min;
                         p.region_z_max = z_max;
-                    } else if !is_finish {
+                    } else if is_finish {
+                        // Finish clears the full built height.
+                        p.region_z_min = Some(z_lo);
+                        p.region_z_max = Some(z_hi);
+                    } else {
                         p.region_z_min = Some(z_lo);
                         p.region_z_max = Some(z_mid);
                     }
@@ -486,7 +748,16 @@ impl CamSession {
 
     /// Insert hybrid alternating template: prepare → WAAM1 → rough → WAAM2 → finish.
     pub fn apply_hybrid_template(&mut self, deposit: OpParams, rough: OpParams, finish: OpParams) {
-        let layers = deposit.max_layers.unwrap_or(5).max(1);
+        let lh = deposit.layer_height.max(0.1);
+        let height = self
+            .setup
+            .as_ref()
+            .map(|s| (s.stock.max.z - s.stock.min.z).abs())
+            .unwrap_or(10.0)
+            .max(lh);
+        // Layers per band ≈ half the stock height (alternating split), unless the caller set a floor.
+        let per_band = ((height * 0.5 / lh).ceil() as u32).max(1);
+        let layers = deposit.max_layers.unwrap_or(per_band).max(1);
         self.schedule = HybridSchedule::default_alternating(layers);
         self.apply_schedule(deposit, rough, finish);
     }
@@ -518,38 +789,47 @@ impl CamSession {
 
     /// Rebuild height-field stock from generated toolpaths.
     pub fn rebuild_as_built(&mut self) {
+        let total = self.merged_toolpath().length();
+        self.rebuild_as_built_until(total);
+    }
+
+    /// Progressive as-built for simulation: apply WAAM deposit / CNC mill in op order, but only
+    /// along the merged toolpath up to arc-length `s` (mm).
+    pub fn rebuild_as_built_until(&mut self, s: f64) {
         let Some(setup) = &self.setup else { return };
         if self.as_built.is_empty() {
             self.as_built = AsBuiltStock::from_aabb(setup.stock, 2.0);
         }
-        let mut bead_r = 1.5_f64;
-        let mut layer_h = 2.0_f64;
-        let mut tool_r = 3.0_f64;
+        for h in &mut self.as_built.heights {
+            *h = 0.0;
+        }
+        let mut remaining = s.max(0.0);
+        // Walk ops in pipeline order so alternating WAAM → CNC → WAAM applies correctly.
         for op in &self.ops {
+            if remaining <= 1e-9 {
+                break;
+            }
+            let Some(tp) = op.toolpath.as_ref() else { continue };
+            let len = tp.length();
+            if len <= 1e-12 {
+                continue;
+            }
+            let take = remaining.min(len);
+            let slice = tp.prefix_until(take);
+            remaining -= take;
             match op.kind {
                 OpKind::WaamDeposit => {
-                    bead_r = op.params.effective_bead_width() * 0.5;
-                    layer_h = op.params.layer_height;
+                    let bead_r = op.params.effective_bead_width() * 0.5;
+                    let layer_h = op.params.layer_height;
+                    self.as_built.apply_deposit(&slice, bead_r, layer_h);
                 }
                 OpKind::MillRough | OpKind::MillFinish => {
-                    tool_r = op.params.tool_diameter * 0.5;
+                    let tool_r = op.params.tool_diameter * 0.5;
+                    self.as_built.apply_mill(&slice, tool_r);
                 }
                 _ => {}
             }
         }
-        let deposits: Vec<&Toolpath> = self
-            .ops
-            .iter()
-            .filter(|o| o.kind == OpKind::WaamDeposit)
-            .filter_map(|o| o.toolpath.as_ref())
-            .collect();
-        let mills: Vec<&Toolpath> = self
-            .ops
-            .iter()
-            .filter(|o| matches!(o.kind, OpKind::MillRough | OpKind::MillFinish))
-            .filter_map(|o| o.toolpath.as_ref())
-            .collect();
-        self.as_built.rebuild_from_toolpaths(&deposits, &mills, bead_r, layer_h, tool_r);
     }
 
     /// Union AABB of all deposited material (as-built after alternating WAAM).

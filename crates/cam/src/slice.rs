@@ -115,58 +115,310 @@ pub fn slice_outline(mesh: &Mesh, z: f64) -> Vec<Vec3> {
     mids
 }
 
-/// Closed contour from cut segments: chain by nearest endpoint, fall back to angular outline.
+
+/// Closed contour from cut segments: largest loop, or angular outline fallback.
 pub fn slice_contour(mesh: &Mesh, z: f64) -> Vec<Vec3> {
-    let segs = cut_segments(mesh, z);
-    if segs.is_empty() {
-        return Vec::new();
-    }
-    if let Some(chain) = chain_segments(&segs) {
-        if chain.len() >= 3 {
-            return chain;
+    let loops = slice_loops(mesh, z);
+    if let Some(best) = loops.into_iter().max_by(|a, b| {
+        signed_area_xy(a)
+            .abs()
+            .partial_cmp(&signed_area_xy(b).abs())
+            .unwrap_or(std::cmp::Ordering::Equal)
+    }) {
+        if best.len() >= 3 {
+            return best;
         }
     }
     slice_outline(mesh, z)
 }
 
-fn chain_segments(segs: &[(Vec3, Vec3)]) -> Option<Vec<Vec3>> {
-    if segs.is_empty() {
-        return None;
+
+/// One solid region at a Z slice: outer boundary plus holes (islands of empty).
+#[derive(Clone, Debug)]
+pub struct SliceRegion {
+    pub outer: Vec<Vec3>,
+    pub holes: Vec<Vec<Vec3>>,
+    pub z: f64,
+}
+
+impl SliceRegion {
+    pub fn bounds(&self) -> Option<SliceBounds> {
+        let mut b = Aabb3::EMPTY;
+        for p in &self.outer {
+            b.add(*p);
+        }
+        if b.is_empty() {
+            return None;
+        }
+        Some(SliceBounds { min_x: b.min.x, max_x: b.max.x, min_y: b.min.y, max_y: b.max.y, z: self.z })
     }
-    let tol = 1e-3;
+}
+
+/// All closed loops from the mesh cut at `z` (outers and holes, unordered).
+pub fn slice_loops(mesh: &Mesh, z: f64) -> Vec<Vec<Vec3>> {
+    let segs = cut_segments(mesh, z);
+    chain_all_loops(&segs, z)
+}
+
+/// Nested solid regions (outer + holes) at height `z`. Cura / FreeCAD-style topology.
+pub fn slice_regions(mesh: &Mesh, z: f64) -> Vec<SliceRegion> {
+    let loops = slice_loops(mesh, z);
+    classify_regions(loops, z)
+}
+
+fn chain_all_loops(segs: &[(Vec3, Vec3)], z: f64) -> Vec<Vec<Vec3>> {
+    if segs.is_empty() {
+        return Vec::new();
+    }
+    let mut avg_len = 0.0;
+    for (a, b) in segs {
+        avg_len += (a.x - b.x).hypot(a.y - b.y);
+    }
+    avg_len /= segs.len() as f64;
+    let tol = (avg_len * 0.35).clamp(1e-3, 2.0);
+
     let mut used = vec![false; segs.len()];
-    let mut poly = Vec::new();
-    let (mut cur, end0) = segs[0];
-    used[0] = true;
-    poly.push(cur);
-    poly.push(end0);
-    cur = end0;
-    for _ in 0..segs.len() {
-        let mut best: Option<(usize, bool, f64)> = None;
-        for (i, (a, b)) in segs.iter().enumerate() {
-            if used[i] {
+    let mut loops = Vec::new();
+    while let Some(start) = used.iter().position(|&u| !u) {
+        let mut poly = Vec::new();
+        let (mut cur, end0) = segs[start];
+        used[start] = true;
+        poly.push(Vec3::new(cur.x, cur.y, z));
+        poly.push(Vec3::new(end0.x, end0.y, z));
+        cur = end0;
+        for _ in 0..segs.len() {
+            let mut best: Option<(usize, bool, f64)> = None;
+            for (i, (a, b)) in segs.iter().enumerate() {
+                if used[i] {
+                    continue;
+                }
+                let da = (a.x - cur.x).hypot(a.y - cur.y);
+                let db = (b.x - cur.x).hypot(b.y - cur.y);
+                if da <= tol || db <= tol {
+                    let (fwd, d) = if da <= db { (true, da) } else { (false, db) };
+                    if best.map(|(_, _, bd)| d < bd).unwrap_or(true) {
+                        best = Some((i, fwd, d));
+                    }
+                }
+            }
+            let Some((i, fwd, _)) = best else { break };
+            used[i] = true;
+            let (a, b) = segs[i];
+            let next = if fwd { b } else { a };
+            poly.push(Vec3::new(next.x, next.y, z));
+            cur = next;
+            let first = poly[0];
+            if poly.len() >= 4 && (cur.x - first.x).hypot(cur.y - first.y) <= tol {
+                poly.pop();
+                break;
+            }
+        }
+        // Drop duplicate closing point if present.
+        if poly.len() >= 4 {
+            let first = poly[0];
+            let last = *poly.last().unwrap_or(&first);
+            if (first.x - last.x).hypot(first.y - last.y) <= tol {
+                poly.pop();
+            }
+        }
+        if poly.len() >= 3 {
+            ensure_ccw(&mut poly);
+            loops.push(poly);
+        } else {
+            // Mark remaining unreachable from a bad start as used to avoid infinite loop.
+            // (already marked start; orphan stubs stay until another start picks them)
+        }
+    }
+    loops
+}
+
+fn ensure_ccw(poly: &mut [Vec3]) {
+    if signed_area_xy(poly) < 0.0 {
+        poly.reverse();
+    }
+}
+
+fn poly_centroid(poly: &[Vec3]) -> (f64, f64) {
+    let mut cx = 0.0;
+    let mut cy = 0.0;
+    for p in poly {
+        cx += p.x;
+        cy += p.y;
+    }
+    let n = poly.len().max(1) as f64;
+    (cx / n, cy / n)
+}
+
+/// Point-in-polygon (even-odd ray cast) in XY.
+pub fn point_in_poly_xy(poly: &[Vec3], x: f64, y: f64) -> bool {
+    if poly.len() < 3 {
+        return false;
+    }
+    let mut inside = false;
+    let mut j = poly.len() - 1;
+    for i in 0..poly.len() {
+        let pi = poly[i];
+        let pj = poly[j];
+        let intersect = ((pi.y > y) != (pj.y > y))
+            && (x < (pj.x - pi.x) * (y - pi.y) / (pj.y - pi.y + 1e-30) + pi.x);
+        if intersect {
+            inside = !inside;
+        }
+        j = i;
+    }
+    inside
+}
+
+/// True if (x,y) is inside solid material of the region (outer minus holes).
+pub fn point_in_region(region: &SliceRegion, x: f64, y: f64) -> bool {
+    if !point_in_poly_xy(&region.outer, x, y) {
+        return false;
+    }
+    for hole in &region.holes {
+        if point_in_poly_xy(hole, x, y) {
+            return false;
+        }
+    }
+    true
+}
+
+fn classify_regions(loops: Vec<Vec<Vec3>>, z: f64) -> Vec<SliceRegion> {
+    if loops.is_empty() {
+        return Vec::new();
+    }
+    let mut indexed: Vec<(usize, Vec<Vec3>, f64, (f64, f64))> = loops
+        .into_iter()
+        .enumerate()
+        .map(|(i, poly)| {
+            let area = signed_area_xy(&poly).abs();
+            let c = poly_centroid(&poly);
+            (i, poly, area, c)
+        })
+        .collect();
+    indexed.sort_by(|a, b| b.2.partial_cmp(&a.2).unwrap_or(std::cmp::Ordering::Equal));
+
+    // parent[i] = index into indexed of smallest larger loop containing centroid, or None.
+    let n = indexed.len();
+    let mut parent: Vec<Option<usize>> = vec![None; n];
+    for i in 0..n {
+        let (cx, cy) = indexed[i].3;
+        let area_i = indexed[i].2;
+        let mut best: Option<(usize, f64)> = None;
+        for j in 0..i {
+            // j is larger (sorted desc); candidate container
+            if indexed[j].2 <= area_i + 1e-12 {
                 continue;
             }
-            let da = (a.x - cur.x).hypot(a.y - cur.y);
-            let db = (b.x - cur.x).hypot(b.y - cur.y);
-            if da <= tol || db <= tol {
-                let (fwd, d) = if da <= db { (true, da) } else { (false, db) };
-                if best.map(|(_, _, bd)| d < bd).unwrap_or(true) {
-                    best = Some((i, fwd, d));
+            if point_in_poly_xy(&indexed[j].1, cx, cy) {
+                let a = indexed[j].2;
+                if best.map(|(_, ba)| a < ba).unwrap_or(true) {
+                    best = Some((j, a));
                 }
             }
         }
-        let Some((i, fwd, _)) = best else { break };
-        used[i] = true;
-        let (a, b) = segs[i];
-        let next = if fwd { b } else { a };
-        poly.push(next);
-        cur = next;
+        parent[i] = best.map(|(j, _)| j);
     }
-    if poly.len() < 3 {
-        return None;
+
+    // Depth: root=0 (outer), child of outer=1 (hole), child of hole=2 (island), …
+    let mut depth = vec![0usize; n];
+    for i in 0..n {
+        let mut d = 0;
+        let mut p = parent[i];
+        let mut guard = 0;
+        while let Some(pi) = p {
+            d += 1;
+            p = parent[pi];
+            guard += 1;
+            if guard > n {
+                break;
+            }
+        }
+        depth[i] = d;
     }
-    Some(poly)
+
+    let mut regions = Vec::new();
+    for i in 0..n {
+        if depth[i] % 2 != 0 {
+            continue; // hole — attached to parent outer
+        }
+        let mut holes = Vec::new();
+        for j in 0..n {
+            if parent[j] == Some(i) && depth[j] == depth[i] + 1 {
+                holes.push(indexed[j].1.clone());
+            }
+        }
+        regions.push(SliceRegion { outer: indexed[i].1.clone(), holes, z });
+    }
+    regions
+}
+
+/// Horizontal hatch intervals inside the solid region at constant `y`.
+pub fn hatch_intervals_x(region: &SliceRegion, y: f64, x0: f64, x1: f64) -> Vec<(f64, f64)> {
+    clip_axis_intervals(region, y, x0, x1, true)
+}
+
+/// Vertical hatch intervals inside the solid region at constant `x`.
+pub fn hatch_intervals_y(region: &SliceRegion, x: f64, y0: f64, y1: f64) -> Vec<(f64, f64)> {
+    clip_axis_intervals(region, x, y0, y1, false)
+}
+
+fn clip_axis_intervals(region: &SliceRegion, fixed: f64, a0: f64, a1: f64, horizontal: bool) -> Vec<(f64, f64)> {
+    let (lo, hi) = if a0 <= a1 { (a0, a1) } else { (a1, a0) };
+    if hi - lo < 1e-9 {
+        return Vec::new();
+    }
+    let mut xs = vec![lo, hi];
+    let mut polys = vec![&region.outer];
+    for h in &region.holes {
+        polys.push(h);
+    }
+    for poly in polys {
+        let n = poly.len();
+        if n < 2 {
+            continue;
+        }
+        for i in 0..n {
+            let p = poly[i];
+            let q = poly[(i + 1) % n];
+            let (u0, v0, u1, v1) = if horizontal {
+                (p.x, p.y, q.x, q.y)
+            } else {
+                (p.y, p.x, q.y, q.x)
+            };
+            // Edge crosses the fixed axis-aligned line.
+            if (v0 - fixed).abs() < 1e-12 && (v1 - fixed).abs() < 1e-12 {
+                xs.push(u0.clamp(lo, hi));
+                xs.push(u1.clamp(lo, hi));
+                continue;
+            }
+            if (v0 <= fixed && v1 > fixed) || (v1 <= fixed && v0 > fixed) {
+                let t = (fixed - v0) / (v1 - v0 + 1e-30);
+                let u = u0 + (u1 - u0) * t;
+                if u >= lo - 1e-9 && u <= hi + 1e-9 {
+                    xs.push(u.clamp(lo, hi));
+                }
+            }
+        }
+    }
+    xs.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    xs.dedup_by(|a, b| (*a - *b).abs() < 1e-7);
+    let mut out = Vec::new();
+    for w in xs.windows(2) {
+        let (s, e) = (w[0], w[1]);
+        if e - s < 1e-6 {
+            continue;
+        }
+        let mid = (s + e) * 0.5;
+        let (px, py) = if horizontal { (mid, fixed) } else { (fixed, mid) };
+        if point_in_region(region, px, py) {
+            if a0 <= a1 {
+                out.push((s, e));
+            } else {
+                out.push((e, s));
+            }
+        }
+    }
+    out
 }
 
 /// Shrink polygon toward its XY centroid by `inset` (mm). Drops points that collapse.
@@ -370,5 +622,97 @@ mod tests {
         assert!(inset.len() >= 3);
         let rings = concentric_offsets(&square, 1.0, 0.0, 8);
         assert!(!rings.is_empty());
+    }
+
+    /// Axis-aligned plate 0..10 × 0..10 × 0..2 with a rectangular hole 3..7 × 3..7.
+    fn plate_with_rect_hole() -> Mesh {
+        let mut m = Mesh::default();
+        let push = |m: &mut Mesh, x, y, z| {
+            m.positions.push(Vec3::new(x, y, z));
+            m.normals.push(Vec3::new(0.0, 0.0, 1.0));
+        };
+        // 0..3 outer bottom ring verts, 4..7 hole bottom, 8..11 outer top, 12..15 hole top.
+        for &(x, y, z) in &[
+            (0.0, 0.0, 0.0),
+            (10.0, 0.0, 0.0),
+            (10.0, 10.0, 0.0),
+            (0.0, 10.0, 0.0),
+            (3.0, 3.0, 0.0),
+            (7.0, 3.0, 0.0),
+            (7.0, 7.0, 0.0),
+            (3.0, 7.0, 0.0),
+            (0.0, 0.0, 2.0),
+            (10.0, 0.0, 2.0),
+            (10.0, 10.0, 2.0),
+            (0.0, 10.0, 2.0),
+            (3.0, 3.0, 2.0),
+            (7.0, 3.0, 2.0),
+            (7.0, 7.0, 2.0),
+            (3.0, 7.0, 2.0),
+        ] {
+            push(&mut m, x, y, z);
+        }
+        // Bottom annulus (two quads per side as tris).
+        let bottom = [
+            [0, 1, 5],
+            [0, 5, 4],
+            [1, 2, 6],
+            [1, 6, 5],
+            [2, 3, 7],
+            [2, 7, 6],
+            [3, 0, 4],
+            [3, 4, 7],
+        ];
+        let top = [
+            [8, 13, 9],
+            [8, 12, 13],
+            [9, 14, 10],
+            [9, 13, 14],
+            [10, 15, 11],
+            [10, 14, 15],
+            [11, 12, 8],
+            [11, 15, 12],
+        ];
+        let outer_walls = [
+            [0, 9, 1],
+            [0, 8, 9],
+            [1, 10, 2],
+            [1, 9, 10],
+            [2, 11, 3],
+            [2, 10, 11],
+            [3, 8, 0],
+            [3, 11, 8],
+        ];
+        let hole_walls = [
+            [4, 5, 13],
+            [4, 13, 12],
+            [5, 6, 14],
+            [5, 14, 13],
+            [6, 7, 15],
+            [6, 15, 14],
+            [7, 4, 12],
+            [7, 12, 15],
+        ];
+        for f in bottom.iter().chain(top.iter()).chain(outer_walls.iter()).chain(hole_walls.iter()) {
+            m.triangles.push(*f);
+        }
+        m
+    }
+
+    #[test]
+    fn plate_hole_yields_outer_and_hole_region() {
+        let m = plate_with_rect_hole();
+        let regions = slice_regions(&m, 1.0);
+        assert!(!regions.is_empty(), "expected at least one solid region");
+        let r = &regions[0];
+        assert!(r.outer.len() >= 3);
+        assert!(!r.holes.is_empty(), "hole loop missing — got {} regions, 0 holes", regions.len());
+        assert!(point_in_region(r, 1.0, 1.0), "material near corner");
+        assert!(!point_in_region(r, 5.0, 5.0), "hole center must be empty");
+        let spans = hatch_intervals_x(r, 5.0, 0.0, 10.0);
+        assert!(spans.len() >= 2, "hatch across hole should split: {spans:?}");
+        for (a, b) in &spans {
+            assert!(*a < 3.5 || *b > 6.5, "interval should not fill hole: {a}..{b}");
+        }
     }
 }

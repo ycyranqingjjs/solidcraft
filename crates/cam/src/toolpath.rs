@@ -148,4 +148,37 @@ impl Toolpath {
         let w = self.points.last()?;
         Some((w.p, w.kind, w.layer, w.axis))
     }
+
+    /// Prefix of the path up to arc-length `s` (inclusive), with an interpolated end point.
+    pub fn prefix_until(&self, s: f64) -> Toolpath {
+        if self.points.is_empty() || s < 0.0 {
+            return Toolpath::default();
+        }
+        if self.points.len() == 1 {
+            return Toolpath { points: self.points.clone() };
+        }
+        let cum = self.cumulative_lengths();
+        let total = *cum.last().unwrap_or(&0.0);
+        if s >= total - 1e-12 {
+            return Toolpath { points: self.points.clone() };
+        }
+        let mut out = Vec::new();
+        for i in 0..self.points.len() {
+            if cum[i] <= s + 1e-12 {
+                out.push(self.points[i].clone());
+            } else {
+                if i > 0 {
+                    let a = &self.points[i - 1];
+                    let b = &self.points[i];
+                    let seg = cum[i] - cum[i - 1];
+                    let t = if seg <= 1e-12 { 0.0 } else { ((s - cum[i - 1]) / seg).clamp(0.0, 1.0) };
+                    let mut w = b.clone();
+                    w.p = a.p + (b.p - a.p) * t;
+                    out.push(w);
+                }
+                break;
+            }
+        }
+        Toolpath { points: out }
+    }
 }

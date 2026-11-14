@@ -675,6 +675,24 @@ fn base_scene_key(app: &SolveApp) -> u64 {
         [pick.at.x, pick.at.y, pick.at.z].map(f64::to_bits).hash(&mut h);
         pick.count.hash(&mut h);
     }
+    // Hybrid CAM overlays (toolpath progress, as-built solid, Z scrubber) live in the model scene.
+    crate::manufacture_workspace::active(app).hash(&mut h);
+    crate::simulation_workspace::active(app).hash(&mut h);
+    app.session.cam.sim.cursor.to_bits().hash(&mut h);
+    app.simulation_workspace.clip_to_progress.hash(&mut h);
+    app.simulation_workspace.max_layer.hash(&mut h);
+    app.manufacture_workspace.clip_preview.hash(&mut h);
+    app.manufacture_workspace.preview_z.map(f64::to_bits).hash(&mut h);
+    // Progressive as-built fingerprint (subsample heights so WAAM grow / CNC carve invalidate the cache).
+    app.session.cam.as_built.nx.hash(&mut h);
+    app.session.cam.as_built.ny.hash(&mut h);
+    let mut ab_fp = 0u64;
+    for (i, hz) in app.session.cam.as_built.heights.iter().enumerate() {
+        if i & 15 == 0 {
+            ab_fp = ab_fp.wrapping_add(hz.to_bits());
+        }
+    }
+    ab_fp.hash(&mut h);
     h.finish()
 }
 
@@ -1908,6 +1926,62 @@ pub(crate) fn continuity_color(t: &Tokens, order: Option<solidcraft_engine::kern
 
 /// Hybrid CAM toolpath / tip / collision / deposit-layer overlays (Manufacture & Simulation).
 /// In Simulation, paths are clipped by progress cursor and optional max layer (2.5D preview).
+/// Extrude the as-built height field into a lit solid for progressive WAAM/CNC simulation.
+fn draw_as_built_height_field(sc: &mut GpuScene, stock: &solidcraft_engine::cam_lib::AsBuiltStock, rgba: [u8; 4]) {
+    if stock.is_empty() || stock.nx < 1 || stock.ny < 1 {
+        return;
+    }
+    let col = sc.color(rgba);
+    let dx = (stock.bounds.max.x - stock.bounds.min.x) / stock.nx as f64;
+    let dy = (stock.bounds.max.y - stock.bounds.min.y) / stock.ny as f64;
+    let z0 = stock.bounds.min.z;
+    let up = [0.0_f32, 0.0, 1.0];
+    let emit_quad = |sc: &mut GpuScene, a: Vec3, b: Vec3, c: Vec3, d: Vec3, n: [f32; 3]| {
+        sc.tri(a.to_f32(), n, col);
+        sc.tri(b.to_f32(), n, col);
+        sc.tri(c.to_f32(), n, col);
+        sc.tri(a.to_f32(), n, col);
+        sc.tri(c.to_f32(), n, col);
+        sc.tri(d.to_f32(), n, col);
+    };
+    for iy in 0..stock.ny {
+        for ix in 0..stock.nx {
+            let h = stock.heights[iy * stock.nx + ix];
+            if h <= 1e-6 {
+                continue;
+            }
+            let x0 = stock.bounds.min.x + ix as f64 * dx;
+            let y0 = stock.bounds.min.y + iy as f64 * dy;
+            let x1 = x0 + dx;
+            let y1 = y0 + dy;
+            let zt = z0 + h;
+            let p00 = Vec3::new(x0, y0, zt);
+            let p10 = Vec3::new(x1, y0, zt);
+            let p11 = Vec3::new(x1, y1, zt);
+            let p01 = Vec3::new(x0, y1, zt);
+            emit_quad(sc, p00, p10, p11, p01, up);
+            // Vertical walls where neighbor is lower (or missing).
+            let neighbor = |jx: isize, jy: isize| -> f64 {
+                if jx < 0 || jy < 0 || jx as usize >= stock.nx || jy as usize >= stock.ny {
+                    return 0.0;
+                }
+                stock.heights[jy as usize * stock.nx + jx as usize]
+            };
+            let walls = [
+                (neighbor(ix as isize, iy as isize - 1), Vec3::new(x0, y0, z0), Vec3::new(x1, y0, z0), Vec3::new(x1, y0, zt), Vec3::new(x0, y0, zt), [0.0_f32, -1.0, 0.0]),
+                (neighbor(ix as isize, iy as isize + 1), Vec3::new(x1, y1, z0), Vec3::new(x0, y1, z0), Vec3::new(x0, y1, zt), Vec3::new(x1, y1, zt), [0.0_f32, 1.0, 0.0]),
+                (neighbor(ix as isize - 1, iy as isize), Vec3::new(x0, y1, z0), Vec3::new(x0, y0, z0), Vec3::new(x0, y0, zt), Vec3::new(x0, y1, zt), [-1.0_f32, 0.0, 0.0]),
+                (neighbor(ix as isize + 1, iy as isize), Vec3::new(x1, y0, z0), Vec3::new(x1, y1, z0), Vec3::new(x1, y1, zt), Vec3::new(x1, y0, zt), [1.0_f32, 0.0, 0.0]),
+            ];
+            for (nh, a, b, c, d, n) in walls {
+                if h > nh + 1e-6 {
+                    emit_quad(sc, a, b, c, d, n);
+                }
+            }
+        }
+    }
+}
+
 fn draw_cam_overlays(app: &SolveApp, sc: &mut GpuScene, tk: &Tokens) {
     if !crate::manufacture_workspace::active(app) && !crate::simulation_workspace::active(app) {
         return;
@@ -1948,16 +2022,28 @@ fn draw_cam_overlays(app: &SolveApp, sc: &mut GpuScene, tk: &Tokens) {
         sc.line(c, d, plate, 2.0, true);
         sc.line(d, a, plate, 2.0, true);
     }
-    let as_built = app.session.cam.as_built_envelope();
-    if !as_built.is_empty() {
-        let ab_col = sc.color([0x2e, 0x9b, 0x5e, 0x88]);
-        draw_aabb(sc, &as_built, ab_col, 1.4);
-    }
     let selected = app.session.cam.selected_op;
     let merged = app.session.cam.merged_toolpath();
     let selected_tp = selected.and_then(|id| app.session.cam.ops.iter().find(|o| o.id == id).and_then(|o| o.toolpath.as_ref()));
     let simulating = crate::simulation_workspace::active(app);
     let manufacturing = crate::manufacture_workspace::active(app);
+    let progressive = simulating && crate::simulation_workspace::show_progressive_as_built(app);
+    if progressive {
+        // Live WAAM grow / CNC carve solid from the height field (design CAD is clipped away).
+        let kind = merged.at_length(app.session.cam.sim.cursor).map(|(_, k, _, _)| k);
+        let fill = match kind {
+            Some(solidcraft_engine::cam_lib::MoveKind::Deposit) => [0xe0, 0x5a, 0x4a, 0xee],
+            Some(solidcraft_engine::cam_lib::MoveKind::Feed) => [0x4a, 0x8c, 0xe8, 0xee],
+            _ => [0xc0, 0xc4, 0xcc, 0xdd],
+        };
+        draw_as_built_height_field(sc, &app.session.cam.as_built, fill);
+    } else {
+        let as_built = app.session.cam.as_built_envelope();
+        if !as_built.is_empty() {
+            let ab_col = sc.color([0x2e, 0x9b, 0x5e, 0x88]);
+            draw_aabb(sc, &as_built, ab_col, 1.4);
+        }
+    }
     let clip_progress = (simulating && app.simulation_workspace.clip_to_progress)
         || (manufacturing && app.manufacture_workspace.clip_preview);
     let max_layer = if simulating { app.simulation_workspace.max_layer } else { None };
@@ -1967,22 +2053,19 @@ fn draw_cam_overlays(app: &SolveApp, sc: &mut GpuScene, tk: &Tokens) {
         None
     };
     let cursor = app.session.cam.sim.cursor;
-    // Dim merged path; emphasize selected op path when present (manufacture).
-    let path_for_draw = if simulating {
-        merged.clone()
-    } else {
-        selected_tp.map(|t| t.clone()).unwrap_or_else(|| merged.clone())
-    };
-    if !simulating && merged.points.len() >= 2 && selected_tp.is_some() {
-        let dim = sc.color([0x70, 0x70, 0x70, 0x55]);
-        for w in merged.points.windows(2) {
-            sc.line(w[0].p.to_f32(), w[1].p.to_f32(), dim, 1.0, true);
-        }
-    }
+    // Always draw the merged hybrid path so WAAM/CNC alternation is visible in Manufacture too.
+    // Selected-op emphasis: dim the rest, brighten the selected segment set.
+    let path_for_draw = merged.clone();
+    let selected_id = if manufacturing { selected } else { None };
+    let _ = selected_tp;
     if path_for_draw.points.len() >= 2 {
-        let feed = sc.color(c4(tk.accent));
-        let rapid = sc.color(c4(tk.text_dim));
-        let deposit = sc.color([0x2e, 0x9b, 0x5e, 0xff]);
+        // Red WAAM deposit / blue CNC feed rods (Manufacture preview + Simulation).
+        let (feed, rapid, deposit) = (
+            sc.color([0x3d, 0x8b, 0xff, 0xff]),
+            sc.color([0x9a, 0x9a, 0xaa, 0xff]),
+            sc.color([0xe0, 0x3e, 0x3e, 0xff]),
+        );
+        let dim = sc.color([0x70, 0x70, 0x70, 0x55]);
         let cum = path_for_draw.cumulative_lengths();
         for (i, w) in path_for_draw.points.windows(2).enumerate() {
             let (a, b) = (&w[0], &w[1]);
@@ -2001,21 +2084,57 @@ fn draw_cam_overlays(app: &SolveApp, sc: &mut GpuScene, tk: &Tokens) {
                     continue;
                 }
             }
-            let col = match b.kind {
-                solidcraft_engine::cam_lib::MoveKind::Rapid => rapid,
-                solidcraft_engine::cam_lib::MoveKind::Feed => feed,
-                solidcraft_engine::cam_lib::MoveKind::Deposit => deposit,
+            let in_selected = selected_id.map_or(true, |id| b.op_id == Some(id) || a.op_id == Some(id));
+            let col = if !in_selected {
+                dim
+            } else {
+                match b.kind {
+                    solidcraft_engine::cam_lib::MoveKind::Rapid => rapid,
+                    solidcraft_engine::cam_lib::MoveKind::Feed => feed,
+                    solidcraft_engine::cam_lib::MoveKind::Deposit => deposit,
+                }
             };
-            let width = if matches!(b.kind, solidcraft_engine::cam_lib::MoveKind::Deposit) { 2.6 } else { 1.8 };
+            let width = match b.kind {
+                solidcraft_engine::cam_lib::MoveKind::Deposit => {
+                    if simulating { 5.2 } else if in_selected { 3.6 } else { 1.4 }
+                }
+                solidcraft_engine::cam_lib::MoveKind::Feed => {
+                    if simulating { 4.4 } else if in_selected { 3.0 } else { 1.2 }
+                }
+                solidcraft_engine::cam_lib::MoveKind::Rapid => 1.6,
+            };
             sc.line(a.p.to_f32(), b.p.to_f32(), col, width, true);
         }
-        if let Some((tip, _, _, axis)) = merged.at_length(cursor) {
+        if let Some((tip, kind, _, axis)) = merged.at_length(cursor) {
+            // Live tip crosshair.
             let tip_col = sc.color(c4(tk.warning));
             let r = 1.5;
             for d in [Vec3::X, Vec3::Y, Vec3::Z] {
                 sc.line((tip - d * r).to_f32(), (tip + d * r).to_f32(), tip_col, 2.5, true);
             }
-            sc.line(tip.to_f32(), (tip + axis * 8.0).to_f32(), tip_col, 2.0, true);
+            if simulating {
+                // Two indicator rods along the tool axis: red WAAM torch + blue CNC tool.
+                // Active process is drawn longer/thicker; the other stays as a slim ghost stick.
+                let axis_u = axis.normalized().unwrap_or(Vec3::Z);
+                let waam_col = sc.color([0xe0, 0x3e, 0x3e, 0xff]);
+                let cnc_col = sc.color([0x3d, 0x8b, 0xff, 0xff]);
+                let waam_active = matches!(kind, solidcraft_engine::cam_lib::MoveKind::Deposit);
+                let cnc_active = matches!(kind, solidcraft_engine::cam_lib::MoveKind::Feed);
+                let waam_len = if waam_active { 32.0 } else { 18.0 };
+                let cnc_len = if cnc_active { 36.0 } else { 18.0 };
+                let waam_w = if waam_active { 5.5 } else { 2.2 };
+                let cnc_w = if cnc_active { 5.0 } else { 2.0 };
+                // Slight lateral offset so both rods remain visible when stacked.
+                let side = {
+                    let s = axis_u.cross(Vec3::X);
+                    let s = if s.len() < 1e-6 { axis_u.cross(Vec3::Y) } else { s };
+                    s.normalized().unwrap_or(Vec3::Y) * 2.5
+                };
+                sc.line((tip + side).to_f32(), (tip + side + axis_u * waam_len).to_f32(), waam_col, waam_w, true);
+                sc.line((tip - side).to_f32(), (tip - side + axis_u * cnc_len).to_f32(), cnc_col, cnc_w, true);
+            } else {
+                sc.line(tip.to_f32(), (tip + axis * 8.0).to_f32(), tip_col, 2.0, true);
+            }
         }
         let hit_col = sc.color([0xe0, 0x3e, 0x3e, 0xff]);
         for &i in &app.session.cam.last_hit_indices {
@@ -2027,12 +2146,14 @@ fn draw_cam_overlays(app: &SolveApp, sc: &mut GpuScene, tk: &Tokens) {
             }
         }
     }
-    let layer_col = sc.color([0x2e, 0x9b, 0x5e, 0x55]);
-    for (i, box_) in app.session.cam.deposit_layers.iter().enumerate() {
-        if max_layer.is_some_and(|cap| (i as u32) > cap) {
-            continue;
+    if !progressive {
+        let layer_col = sc.color([0x2e, 0x9b, 0x5e, 0x55]);
+        for (i, box_) in app.session.cam.deposit_layers.iter().enumerate() {
+            if max_layer.is_some_and(|cap| (i as u32) > cap) {
+                continue;
+            }
+            draw_aabb(sc, box_, layer_col, 1.2);
         }
-        draw_aabb(sc, box_, layer_col, 1.2);
     }
 }
 
@@ -2453,6 +2574,10 @@ pub(crate) fn c4(c: Color32) -> [u8; 4] {
 
 /// Origin planes and axes currently shown, sized for the view: (name, normal, quad).
 pub fn origin_planes(app: &SolveApp) -> Vec<(&'static str, Vec3, [Vec3; 4])> {
+    // Manufacture / Simulation plate: Creality-like CAM chrome — no design origin planes.
+    if crate::cam_workspace::active(app) {
+        return Vec::new();
+    }
     if !app.origin_visible() {
         return Vec::new();
     }
@@ -2516,7 +2641,7 @@ pub fn origin_plane_target(app: &SolveApp, proj: &Proj, name: &str) -> Option<Ve
 }
 
 pub fn origin_axes(app: &SolveApp) -> Vec<(&'static str, Vec3)> {
-    if !app.origin_visible() {
+    if crate::cam_workspace::active(app) || !app.origin_visible() {
         return Vec::new();
     }
     [("X", Vec3::X), ("Y", Vec3::Y), ("Z", Vec3::Z)]
@@ -3665,6 +3790,10 @@ fn section_clip(app: &SolveApp) -> [f32; 4] {
     if let Some(clip) = crate::manufacture_workspace::layer_preview_clip(app) {
         return clip;
     }
+    // Simulation progress scrubber: clip the solid to the peak Z reached so far.
+    if let Some(clip) = crate::simulation_workspace::progress_preview_clip(app) {
+        return clip;
+    }
     [0.0; 4]
 }
 
@@ -4392,6 +4521,10 @@ fn light_whole_body(
 pub(crate) fn build_highlight(app: &SolveApp) -> GpuScene {
     let began = crate::now_ms();
     let t = Tokens::get();
+    // Manufacture / Simulation plate: no design origin planes, face hover, or selection glow.
+    if crate::cam_workspace::active(app) {
+        return GpuScene::default();
+    }
     // The model scene's stable palette slots first: whole faded or see-through bodies are drawn
     // again from the model's own vertices in this palette, their slots set to the highlight's
     // colour (see `light_whole_body`); this scene's own colours follow.
@@ -5079,16 +5212,28 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
     // highlight (`drag_layer::holds_pointer`). A part dragged along its joint owns the pointer
     // too: nothing under it lights up (#5137).
     let dragging_layer = drag_layer::holds_pointer(app, layered, manipulator_dragging);
+    // Manufacture / Simulation plate: pan/zoom only — no design hover/pick feedback.
+    let manufacture_plate = crate::cam_workspace::active(app);
     let hits = hover
         .filter(|_| {
-            inside && app.viewport.boxsel.is_none() && !crate::joint_drag::active(app) && !joint_handle_pointer && !navigating && !dragging_layer
+            !manufacture_plate
+                && inside
+                && app.viewport.boxsel.is_none()
+                && !crate::joint_drag::active(app)
+                && !joint_handle_pointer
+                && !navigating
+                && !dragging_layer
         })
         .map(|p| pick_cached(app, &proj, p))
         .unwrap_or_default();
     // The Fillet and Chamfer window resolves its own corners: the nearest sketch point to a
     // corner drawn from the origin is the fixed origin, which ends no two curves.
-    let corner = hover.filter(|_| inside && !navigating).and_then(|p| crate::sketch_modify_ui::corner_hit(app, &proj, p));
-    let cand = if app.tool.is_some() {
+    let corner = hover
+        .filter(|_| !manufacture_plate && inside && !navigating)
+        .and_then(|p| crate::sketch_modify_ui::corner_hit(app, &proj, p));
+    let cand = if manufacture_plate {
+        None
+    } else if app.tool.is_some() {
         tool_hover(app, &hits).map(|h| (h, None))
     } else if let Some((hit, sel)) = corner {
         Some((hit, Some(sel)))
@@ -5096,6 +5241,11 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
         candidate(app, &hits).map(|(h, s)| (h, Some(s)))
     };
     app.viewport.hover = cand.as_ref().map(|c| c.0.clone());
+    if manufacture_plate {
+        app.viewport.hover_plane = None;
+        app.viewport.hover_bodies.clear();
+        app.viewport.hover_feature = None;
+    }
     wake_centre(app, &hits);
     // Select Other: a press held still opens the list of everything under it; while the list is
     // open its row under the pointer is what lights up. A mode lit in the navigation bar or a
@@ -5394,7 +5544,9 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
             dialog.restore_value_focus = true;
         }
         if resp.clicked() && !held && !reference_pick && !joint_handle_pointer && !app.viewport.draw_drag_handled {
-            if crate::browser_canvas::click(app, &proj, p) {
+            if manufacture_plate {
+                // Manufacture plate: clicks do not select faces/edges/bodies.
+            } else if crate::browser_canvas::click(app, &proj, p) {
                 // Calibrate Canvas: the click sets Point A or B on the image (#9108).
             } else if app.tool.is_some() {
                 crate::tools::on_click(app, &proj, p, mods.shift);
@@ -5743,7 +5895,8 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
         crate::drag_extrude::end(app);
     }
     // Box selection: a primary drag on the model when no navigation mode is on.
-    if app.tool.is_none()
+    if !manufacture_plate
+        && app.tool.is_none()
         && !held
         && primary_nav.is_none()
         && mode.is_none()
@@ -6896,7 +7049,9 @@ fn box_select(app: &mut SolveApp, proj: &Proj, bx: BoxSel, add: bool) {
 
 /// Whether the origin point is drawn (the Origin shown and its point not hidden).
 fn origin_point_shown(app: &SolveApp) -> bool {
-    app.origin_visible() && !app.session.visibility.hidden_origin.iter().any(|h| h == "O")
+    !crate::cam_workspace::active(app)
+        && app.origin_visible()
+        && !app.session.visibility.hidden_origin.iter().any(|h| h == "O")
 }
 
 /// Whether a body covers the origin along the view ray. The origin point is a flat dot painted

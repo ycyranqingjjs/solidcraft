@@ -118,7 +118,9 @@ fn setup_create(s: &mut Session, p: &Value) -> Result<Value> {
     s.cam.clear_setup();
     s.cam.setup = Some(setup.clone());
     if use_template {
-        let deposit = find_process("steel-waam-2mm").map(|e| e.params).unwrap_or_default();
+        let mut deposit = find_process("steel-waam-2mm").map(|e| e.params).unwrap_or_default();
+        // Process library caps at 5 layers — clear so template fills stock height.
+        deposit.max_layers = None;
         let rough = find_process("endmill-6-rough").map(|e| e.params).unwrap_or_default();
         let finish = find_process("endmill-6-finish").map(|e| e.params).unwrap_or_default();
         s.cam.apply_hybrid_template(deposit, rough, finish);
@@ -205,7 +207,12 @@ fn as_vec3(v: &Value) -> Option<Vec3> {
 }
 
 fn op_params_from(p: &Value) -> OpParams {
-    let mut o = OpParams::default();
+    op_params_patch(&OpParams::default(), p)
+}
+
+/// Patch only keys present in `p` onto `base` (Cura-style partial apply).
+fn op_params_patch(base: &OpParams, p: &Value) -> OpParams {
+    let mut o = base.clone();
     if let Some(v) = num(p, "layer_height") {
         o.layer_height = v;
     }
@@ -269,6 +276,186 @@ fn op_params_from(p: &Value) -> OpParams {
     if let Some(v) = bool_(p, "stock_mode") {
         o.stock_mode = v;
     }
+    if let Some(v) = p.get("wall_line_count").and_then(Value::as_u64) {
+        o.wall_line_count = v as u32;
+    }
+    if let Some(v) = num(p, "wall_thickness") {
+        o.wall_thickness = v;
+    }
+    if let Some(s) = str_(p, "z_seam") {
+        o.z_seam = s.to_string();
+    }
+    if let Some(v) = bool_(p, "outer_before_inner") {
+        o.outer_before_inner = v;
+    }
+    if let Some(v) = num(p, "horizontal_expansion") {
+        o.horizontal_expansion = v;
+    }
+    if let Some(v) = p.get("top_layers").and_then(Value::as_u64) {
+        o.top_layers = v as u32;
+    }
+    if let Some(v) = p.get("bottom_layers").and_then(Value::as_u64) {
+        o.bottom_layers = v as u32;
+    }
+    if let Some(v) = bool_(p, "ironing") {
+        o.ironing = v;
+    }
+    if let Some(v) = num(p, "infill_density") {
+        o.infill_density = v.clamp(0.0, 1.0);
+    }
+    if let Some(v) = num(p, "infill_overlap") {
+        o.infill_overlap = v;
+    }
+    if let Some(v) = bool_(p, "infill_before_walls") {
+        o.infill_before_walls = v;
+    }
+    if let Some(v) = num(p, "print_temperature") {
+        o.print_temperature = v;
+    }
+    if let Some(v) = num(p, "bed_temperature") {
+        o.bed_temperature = v;
+    }
+    if let Some(v) = bool_(p, "retraction_enable") {
+        o.retraction_enable = v;
+    }
+    if let Some(v) = num(p, "retraction_distance") {
+        o.retraction_distance = v;
+    }
+    if let Some(v) = num(p, "retraction_speed") {
+        o.retraction_speed = v;
+    }
+    if let Some(v) = num(p, "wall_feed") {
+        o.wall_feed = v;
+    }
+    if let Some(v) = num(p, "infill_feed") {
+        o.infill_feed = v;
+    }
+    if let Some(v) = num(p, "travel_feed") {
+        o.travel_feed = v;
+    }
+    if let Some(v) = num(p, "initial_layer_feed") {
+        o.initial_layer_feed = v;
+    }
+    if let Some(v) = bool_(p, "combing") {
+        o.combing = v;
+    }
+    if let Some(v) = num(p, "z_hop") {
+        o.z_hop = v;
+    }
+    if let Some(v) = bool_(p, "avoid_printed") {
+        o.avoid_printed = v;
+    }
+    if let Some(v) = bool_(p, "cooling_enable") {
+        o.cooling_enable = v;
+    }
+    if let Some(v) = num(p, "interpass_wait_s") {
+        o.interpass_wait_s = v;
+    }
+    if let Some(v) = num(p, "fan_speed") {
+        o.fan_speed = v;
+    }
+    if let Some(v) = bool_(p, "support_enable") {
+        o.support_enable = v;
+    }
+    if let Some(v) = num(p, "support_angle") {
+        o.support_angle = v;
+    }
+    if let Some(v) = num(p, "support_density") {
+        o.support_density = v;
+    }
+    if let Some(s) = str_(p, "support_pattern") {
+        o.support_pattern = s.to_string();
+    }
+    if let Some(s) = str_(p, "adhesion_type") {
+        o.adhesion_type = s.to_string();
+    }
+    if let Some(v) = num(p, "brim_width") {
+        o.brim_width = v;
+    }
+    if let Some(v) = num(p, "skirt_distance") {
+        o.skirt_distance = v;
+    }
+    if let Some(v) = bool_(p, "dual_extrusion") {
+        o.dual_extrusion = v;
+    }
+    if let Some(v) = p.get("extruder_count").and_then(Value::as_u64) {
+        o.extruder_count = v.max(1) as u32;
+    }
+    if let Some(v) = bool_(p, "remove_all_holes") {
+        o.remove_all_holes = v;
+    }
+    if let Some(v) = bool_(p, "union_overlapping") {
+        o.union_overlapping = v;
+    }
+    if let Some(v) = num(p, "max_resolution") {
+        o.max_resolution = v;
+    }
+    if let Some(v) = bool_(p, "spiralize") {
+        o.spiralize = v;
+    }
+    if let Some(v) = bool_(p, "fuzzy_skin") {
+        o.fuzzy_skin = v;
+    }
+    if let Some(v) = bool_(p, "draft_shield") {
+        o.draft_shield = v;
+    }
+    if let Some(v) = num(p, "plunge_feed") {
+        o.plunge_feed = v;
+    }
+    if let Some(v) = num(p, "safe_z") {
+        o.safe_z = v;
+    }
+    if let Some(v) = bool_(p, "climb_mill") {
+        o.climb_mill = v;
+    }
+    if let Some(v) = bool_(p, "coolant_enable") {
+        o.coolant_enable = v;
+    }
+    if let Some(s) = str_(p, "coolant_mode") {
+        o.coolant_mode = s.to_string();
+    }
+    if let Some(v) = num(p, "lead_in") {
+        o.lead_in = v;
+    }
+    if let Some(v) = num(p, "lead_out") {
+        o.lead_out = v;
+    }
+    if let Some(v) = num(p, "ramp_angle") {
+        o.ramp_angle = v;
+    }
+    if let Some(v) = bool_(p, "holding_tags") {
+        o.holding_tags = v;
+    }
+    if let Some(v) = num(p, "tag_height") {
+        o.tag_height = v;
+    }
+    if let Some(v) = num(p, "tag_width") {
+        o.tag_width = v;
+    }
+    if let Some(v) = bool_(p, "dogbone") {
+        o.dogbone = v;
+    }
+    if let Some(v) = p.get("finishing_passes").and_then(Value::as_u64) {
+        o.finishing_passes = v as u32;
+    }
+    if let Some(v) = num(p, "peck_depth") {
+        o.peck_depth = v;
+    }
+    if let Some(v) = num(p, "helix_angle") {
+        o.helix_angle = v;
+    }
+    if let Some(s) = str_(p, "post_processor") {
+        o.post_processor = s.to_string();
+    }
+    if let Some(v) = num(p, "tool_length") {
+        o.tool_length = v;
+    }
+    if let Some(v) = num(p, "tool_flute_length") {
+        o.tool_flute_length = v;
+    }
+    if let Some(s) = str_(p, "spindle_dir") {
+        o.spindle_dir = s.to_string();
+    }
     o
 }
 
@@ -331,9 +518,9 @@ fn op_params_set(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "cam.op.params";
     let id = p.get("id").and_then(Value::as_u64).ok_or_else(|| bad(cmd, "`id` required"))?;
     let params_v = p.get("params").ok_or_else(|| bad(cmd, "`params` required"))?;
-    let params = op_params_from(params_v);
-    validate_params(&params).map_err(|e| bad(cmd, e.to_string()))?;
     let op = s.cam.op_mut(id).ok_or_else(|| bad(cmd, format!("unknown op id {id}")))?;
+    let params = op_params_patch(&op.params, params_v);
+    validate_params(&params).map_err(|e| bad(cmd, e.to_string()))?;
     op.params = params;
     op.toolpath = None;
     s.revision += 1;
@@ -439,6 +626,9 @@ fn template_hybrid(s: &mut Session, p: &Value) -> Result<Value> {
         .unwrap_or_else(|| find_process("endmill-6-finish").map(|e| e.params).unwrap_or_default());
     if let Some(layers) = p.get("layers").and_then(Value::as_u64) {
         deposit.max_layers = Some((layers as u32).max(1));
+    } else {
+        // Drop process-library caps (often 5) so apply_hybrid_template fills stock height.
+        deposit.max_layers = None;
     }
     s.cam.apply_hybrid_template(deposit, rough, finish);
     s.revision += 1;

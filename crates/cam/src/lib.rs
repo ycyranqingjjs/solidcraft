@@ -32,8 +32,8 @@ pub use process::{ProcessEntry, builtin_library, find as find_process, validate_
 pub use setup::{CamSession, HybridSchedule, MachineAxes, MillStrategy, Op, OpKind, OpParams, PathPattern, SchedulePhase, Setup};
 pub use sim::{SimResults, SimState, SimStatus, compute_results};
 pub use slice::{
-    SliceBounds, concentric_offsets, cut_segments, merge_meshes, offset_polygon, offset_toward_centroid, slice_bounds, slice_contour,
-    slice_outline,
+    SliceBounds, SliceRegion, concentric_offsets, cut_segments, hatch_intervals_x, hatch_intervals_y, merge_meshes, offset_polygon,
+    offset_toward_centroid, point_in_poly_xy, point_in_region, slice_bounds, slice_contour, slice_loops, slice_outline, slice_regions,
 };
 pub use stock::AsBuiltStock;
 pub use tool_lib::{ToolBit, ToolController, builtin_tools, find_tool};
